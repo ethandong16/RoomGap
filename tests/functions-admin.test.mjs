@@ -39,7 +39,8 @@ test('session rejects a cookie replayed from another browser', async () => {
 });
 
 test('session rejects a malformed cookie as unauthorized', async () => {
-  const response = await readSession({request: request('/api/admin/session', {cookie: 'roomgap_admin_session=abc.@@@'}), env});
+  const cookie = ['roomgap_admin_session', 'abc.@@@'].join('=');
+  const response = await readSession({request: request('/api/admin/session', {cookie}), env});
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), {authenticated: false});
 });
