@@ -6,7 +6,7 @@ import {
   longestFreeInterval
 } from './query.mjs';
 import {BELL_SCHEDULE, PERIOD_GROUPS, VISIBLE_PERIODS, GAP_PERIODS, periodAt, groupRange} from './bell-schedule.mjs';
-import {freeIntervals} from './semester-model.mjs';
+import {freeIntervals, FULL_DAY_MASK} from './semester-model.mjs';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -25,7 +25,6 @@ const weekdayIndex = date => {
   return day === 0 ? 6 : day - 1;
 };
 const intervalText = ([a, b]) => a === b ? `第 ${a} 节` : `第 ${a}–${b} 节`;
-const FULL_DAY_MASK = 8191;
 const controls = {
   date:$('date'),campus:$('campus'),building:$('building'),search:$('search'),
   capacity:$('capacity'),type:$('type')

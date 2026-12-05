@@ -45,7 +45,7 @@ node scripts/serve-site.mjs
 | 手动刷新、cron、Bark、参数 | [Linux 自动采集](docs/collection.md) |
 | PC 登录并通过 SSH 更新 Linux Cookie | [登录态维护](docs/login.md) |
 | 日志、故障恢复、磁盘、备份 | [维护手册](docs/maintenance.md) |
-| 校内宣传、发布文案、14 天执行表 | [宣传包](docs/promotion.md) |
+| 校内宣传、发布文案、14 天执行表 | [宣传包](docs/foxyou-promotion.md) |
 | 朋友圈宣传文案与配图 | [朋友圈素材](docs/moments-promotion.md) |
 | 字段、节次掩码、数据复核 | [数据格式](docs/data-format.md) |
 | 开发与验证 | [贡献指南](CONTRIBUTING.md) |

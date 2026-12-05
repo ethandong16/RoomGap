@@ -1,9 +1,22 @@
+/**
+ * @typedef {{sessionType: string, start: number, length: number, module: string}} OccupancyRecord
+ * @typedef {{code: string, multiplier: number|string}} SectionType
+ * @typedef {{xqdm: string|number, xqlxdm: string|number, ksjc: string|number, skjc: string|number}} ExamMapping
+ * @typedef {{termSeason: string|number, termType: string|number, sectionTypes: SectionType[], examMappings: ExamMapping[]}} TermConfig
+ * @typedef {{occupiedMask: number, unknownMask: number, freeMask: number, freeIntervals: Array<[number, number]>, categories: Record<string, number>, anomalies: string[]}} RoomDayState
+ */
+
+/** Bitmask with all 13 teaching/gap periods set (period n -> 1 << (n - 1)). */
 export const FULL_DAY_MASK = (1 << 13) - 1;
+
+/** @param {number} start @param {number} end @returns {number} */
 export function intervalMask(start, end) {
   let mask = 0;
   for (let p = Math.max(1, start); p <= Math.min(13, end); p++) mask |= 1 << (p - 1);
   return mask;
 }
+
+/** @param {number} mask @returns {Array<[number, number]>} Inclusive [start, end] free runs. */
 export function freeIntervals(mask) {
   const result=[];
   for(let p=1;p<=13;p++) {
@@ -14,6 +27,7 @@ export function freeIntervals(mask) {
   }
   return result;
 }
+/** @param {OccupancyRecord[]} occupancies @param {TermConfig} term @returns {RoomDayState} */
 export function roomDay(occupancies, term) {
   let occupiedMask=0,unknownMask=0;
   const categories={};const anomalies=[];

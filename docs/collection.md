@@ -110,7 +110,7 @@ curl -fsS --max-time 10 -G \
 | `ROOMGAP_AUTH_RETRY_ATTEMPTS` | 默认 `6`；锁冲突重试次数上限，用尽后记录失败并发送 Bark 通知 |
 | `ROOMGAP_COOKIES_FILE` | 自动使用项目根目录 `.roomgap-auth.json`（若存在） |
 | `ROOMGAP_LOGIN_USER` / `ROOMGAP_LOGIN_PASSWORD` | 自动短信登录的学校账号密码；只在会话失效时使用，建议放在单独的 600 权限文件 |
-| `ROOMGAP_SMS_API_URL` | box-5b15 最近短信接口，例如 `http://100.77.133.18:8787/api/sms/recent` |
+| `ROOMGAP_SMS_API_URL` | box-5b15 最近短信接口，例如 `http://<box-5b15-ip>:8787/api/sms/recent` |
 | `ROOMGAP_SMS_API_TOKEN_FILE` | 含短信接口 `token` 的 JSON 配置路径，权限 600 |
 | `ROOMGAP_SMS_API_TOKEN` | 可选，直接提供短信接口 Token；为空时读取上一项 |
 | `ROOMGAP_SMS_LOGIN` | 默认 `1`；设为 `0` 关闭自动短信登录 |

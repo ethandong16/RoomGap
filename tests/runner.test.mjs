@@ -9,7 +9,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 const options = {skip: process.platform !== 'linux', timeout: 30000};
 const execute = promisify(execFile);
-async function fixture(t, {missingModel = false, failBuild = false, hold = false, bark = false} = {}) {
+async function fixture(t, {missingModel = false, missingPolicy = false, failBuild = false, hold = false, bark = false} = {}) {
   const root = await mkdtemp(path.join(tmpdir(), 'roomgap-runner-test-'));
   t.after(() => rm(root, {recursive: true, force: true}));
   await copyFile(new URL('../run-collect.sh', import.meta.url), path.join(root, 'run-collect.sh'));
@@ -21,6 +21,7 @@ async function fixture(t, {missingModel = false, failBuild = false, hold = false
   await copyFile(new URL('../write-if-changed.mjs', import.meta.url), path.join(root, 'write-if-changed.mjs'));
   await writeFile(path.join(root, 'catalog-change.mjs'), 'export {};\n');
   if (!missingModel) await writeFile(path.join(root, 'semester-model.mjs'), 'export {};\n');
+  if (!missingPolicy) await writeFile(path.join(root, 'room-policy.mjs'), 'export {};\n');
   for (const [file, stage] of [['collect-api.mjs', 'collect'], ['build-dataset.mjs', 'build'], ['verify-dataset.mjs', 'verify']]) {
     await writeFile(path.join(root, file), `import {appendFile, writeFile} from 'node:fs/promises';
 await appendFile('stages.log', '${stage}\\n');
@@ -103,6 +104,14 @@ test('missing shared model fails before contacting the school', options, async t
   const result = await f.run();
   assert.equal(result.code, 1);
   assert.match(result.output, /missing semester-model.mjs/);
+  await assert.rejects(f.stages(), {code: 'ENOENT'});
+});
+
+test('missing room policy fails before contacting the school', options, async t => {
+  const f = await fixture(t, {missingPolicy: true});
+  const result = await f.run();
+  assert.equal(result.code, 1);
+  assert.match(result.output, /missing room-policy.mjs/);
   await assert.rejects(f.stages(), {code: 'ENOENT'});
 });
 

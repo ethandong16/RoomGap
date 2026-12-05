@@ -9,7 +9,7 @@
 ```bash
 ROOMGAP_LOGIN_USER='学号'
 ROOMGAP_LOGIN_PASSWORD='密码'
-ROOMGAP_SMS_API_URL='http://100.77.133.18:8787/api/sms/recent'
+ROOMGAP_SMS_API_URL='http://<box-5b15-ip>:8787/api/sms/recent'
 ROOMGAP_SMS_API_TOKEN_FILE='/root/.config/box-sms-api.json'
 ```
 

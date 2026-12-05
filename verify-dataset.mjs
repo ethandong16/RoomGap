@@ -13,6 +13,8 @@ assert.equal(coverage.unknownRoomDays,0);
 assert.equal(coverage.anomalies.length,0);
 assert.equal(coverage.weekdayMismatches,0);
 assert.equal(coverage.weekMaskMismatches,0);
+assert.equal(coverage.accessPolicy?.unmatchedBuildings?.length??0,0,'Unmatched buildings in access policy');
+for(const key of ['bellSchedule','blocks','startTime','endTime'])assert.equal(key in term,false,`term.json must not embed ${key}`);
 assert.equal(createHash('sha256').update(roomText).digest('hex'),schema.catalogDigest);
 assert.equal(new Set(rooms.map(r=>r.id)).size,rooms.length);
 const expected=Array.from({length:140},(_,i)=>new Date(Date.parse(`${term.startDate}T00:00:00Z`)+i*86400000).toISOString().slice(0,10));
