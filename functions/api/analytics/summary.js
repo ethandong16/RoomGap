@@ -1,4 +1,4 @@
-import {authenticateAdmin} from '../../_admin.js';
+import {authenticateAdmin, sessionConfigured} from '../../_admin.js';
 import {beijingDate, configError, dayKeys, json, rangeForDays} from '../../_analytics.js';
 
 function rows(result) { return result?.results || []; }
@@ -7,7 +7,7 @@ function ranked(result, limit = 8) {
 }
 
 export async function onRequestGet({request, env}) {
-  if (!env?.DB || !env?.ANALYTICS_ADMIN_TOKEN) return configError();
+  if (!env?.DB || !sessionConfigured(env)) return configError();
   if (!(await authenticateAdmin(request, env)).authenticated) return json({error: '需要有效的管理授权'}, 401);
   const days = Number(new URL(request.url).searchParams.get('days') || 7);
   const range = rangeForDays(days);

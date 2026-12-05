@@ -30,7 +30,7 @@ node scripts/serve-site.mjs
 
 ### Cloudflare 使用观测
 
-生产网站的匿名使用观测由 Cloudflare Pages Functions 写入 D1，管理界面位于部署后的 `/admin.html`。配置 D1 绑定和 `ANALYTICS_ADMIN_TOKEN` 后，维护者输入令牌即可查看访问次数、匿名会话、查询趋势、热门条件和最近事件，完整步骤见[网站部署](docs/deployment.md#cloudflare-pages-functions--d1-观测)。
+生产网站的匿名使用观测由 Cloudflare Pages Functions 写入 D1，管理界面位于部署后的 `/admin.html`。配置 D1 绑定以及 `OIDC_ISSUER`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`、`ADMIN_SESSION_SECRET`、`ADMIN_OIDC_SUBJECTS` 后，维护者使用 Pocket ID 通行密钥登录，即可查看访问次数、匿名会话、查询趋势、热门条件和最近事件，完整步骤见[网站部署](docs/deployment.md#cloudflare-pages-functions--d1-观测)。
 
 本地 `node scripts/serve-site.mjs` 只提供查询网站的静态预览，不提供观测页面或 API，也不会保存或读取使用统计。前台只上报页面访问、查询、教室详情和主题切换，不保存 IP、User-Agent、账号或联系方式。
 

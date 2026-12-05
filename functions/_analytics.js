@@ -71,12 +71,6 @@ export function configError() {
   return json({error: '观测数据库尚未配置'}, 503);
 }
 
-export function authorized(request, env) {
-  const expected = typeof env?.ANALYTICS_ADMIN_TOKEN === 'string' ? env.ANALYTICS_ADMIN_TOKEN : '';
-  const provided = request.headers.get('x-roomgap-admin-token') || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
-  return Boolean(expected && provided && provided === expected);
-}
-
 export async function readEventRequest(request) {
   const contentLength = Number(request.headers.get('content-length') || 0);
   if (contentLength > maxBodyBytes) return {error: json({error: '请求体过大'}, 413)};

@@ -4,7 +4,9 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
-const browser=await chromium.launch({channel:'chrome',headless:true});
+let browser;
+try{ browser=await chromium.launch({channel:'chrome',headless:true}); }
+catch(error){ console.log(`ADMIN BROWSER SKIPPED: Chrome unavailable (${error.message.split('\n')[0]})`); process.exit(0); }
 const dist=path.resolve('dist');
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.svg':'image/svg+xml'};
 const server=http.createServer(async(request,response)=>{
@@ -34,7 +36,7 @@ const summary={
 async function verify(viewport,name){
   const context=await browser.newContext({viewport,locale:'zh-CN',colorScheme:'light'});
   const page=await context.newPage();
-  await page.route('**/api/admin/session',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({authenticated:true,method:'trusted_device',expiresAt:'2026-10-06T00:00:00.000Z'})}));
+  await page.route('**/api/admin/session',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({authenticated:true,method:'passkey',expiresAt:'2026-10-06T00:00:00.000Z',subject:'user-1'})}));
   await page.route('**/api/admin/collection/status',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({active:false,status:'idle',persisted:{lastResult:'complete',lastSuccessAt:'2026-09-21T14:07:04.864Z'}})}));
   await page.route('**/api/analytics/summary?**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(summary)}));
   await page.goto(adminUrl,{waitUntil:'networkidle'});
@@ -47,8 +49,23 @@ async function verify(viewport,name){
   await context.close();
 }
 
+async function verifySignedOut(){
+  const context=await browser.newContext({viewport:{width:390,height:1000},locale:'zh-CN',colorScheme:'light'});
+  const page=await context.newPage();
+  await page.route('**/api/admin/session',route=>route.fulfill({status:401,contentType:'application/json',body:'{"authenticated":false}'}));
+  await page.goto(`${adminUrl}?auth=forbidden`,{waitUntil:'networkidle'});
+  await page.locator('#passkey-login').waitFor();
+  assert.equal(await page.locator('#passkey-login').isVisible(),true);
+  assert.equal(await page.locator('#passkey-login').getAttribute('href'),'/api/admin/auth/login');
+  assert.equal(await page.locator('#dashboard').isVisible(),false);
+  assert.equal(await page.locator('#auth-error').textContent(),'当前账号没有管理权限');
+  assert.equal(new URL(page.url()).search,'');
+  await context.close();
+}
+
 try{
   await verify({width:1440,height:1000},'admin-desktop.png');
   await verify({width:390,height:1000},'admin-mobile.png');
-  console.log('ADMIN BROWSER VERIFIED desktop and mobile');
+  await verifySignedOut();
+  console.log('ADMIN BROWSER VERIFIED desktop, mobile, and signed-out passkey login');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

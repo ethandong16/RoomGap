@@ -1,94 +1,70 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {onRequestDelete, onRequestGet, onRequestPost} from '../functions/api/admin/session.js';
+import {createAdminSession} from '../functions/_admin.js';
+import {onRequestGet as readSession} from '../functions/api/admin/session.js';
 import {onRequestPost as triggerCollection} from '../functions/api/admin/collection/trigger.js';
+import {onRequestGet as readCollectionStatus} from '../functions/api/admin/collection/status.js';
 
-class AdminStatement {
-  constructor(db, sql) { this.db = db; this.sql = sql; this.values = []; }
-  bind(...values) { this.values = values; return this; }
-  async first() {
-    if (this.sql.includes('FROM admin_trusted_devices')) return this.db.devices.get(this.values[0]) || null;
-    return null;
-  }
-  async run() {
-    if (this.sql.includes('INSERT INTO admin_trusted_devices')) {
-      const [device_id, secret_hash, user_agent_hash, created_at, last_seen_at, expires_at] = this.values;
-      this.db.devices.set(device_id, {device_id, secret_hash, user_agent_hash, created_at, last_seen_at, expires_at});
-    } else if (this.sql.includes('DELETE FROM admin_trusted_devices WHERE device_id')) this.db.devices.delete(this.values[0]);
-    else if (this.sql.includes('DELETE FROM admin_trusted_devices WHERE expires_at')) {
-      for (const [id, device] of this.db.devices) if (device.expires_at <= this.values[0]) this.db.devices.delete(id);
-    } else if (this.sql.includes('UPDATE admin_trusted_devices')) {
-      const device = this.db.devices.get(this.values[1]);
-      if (device) device.last_seen_at = this.values[0];
-    }
-    return {success: true};
-  }
-}
-
-class AdminDB {
-  constructor() { this.devices = new Map(); }
-  prepare(sql) { return new AdminStatement(this, sql); }
-}
-
-const env = db => ({DB: db, ANALYTICS_ADMIN_TOKEN: 'one-time-admin-token'});
 const userAgent = 'RoomGap test browser';
+const env = {ADMIN_SESSION_SECRET: 'session-secret-for-admin-tests'};
 
-test('exchanges the admin token for a 15-day trusted-device cookie', async () => {
-  const db = new AdminDB();
-  const response = await onRequestPost({request: new Request('https://roomgap.example/api/admin/session', {
-    method: 'POST', headers: {'content-type': 'application/json', 'user-agent': userAgent},
-    body: JSON.stringify({token: 'one-time-admin-token'})
-  }), env: env(db)});
-  assert.equal(response.status, 201);
-  const payload = await response.json();
-  const remainingDays = (Date.parse(payload.expiresAt) - Date.now()) / 86400000;
-  assert.ok(remainingDays > 14.99 && remainingDays <= 15.01);
-  const setCookie = response.headers.get('set-cookie');
-  assert.match(setCookie, /^roomgap_admin_device=/);
-  assert.match(setCookie, /Max-Age=1296000/);
-  assert.match(setCookie, /HttpOnly/);
-  assert.match(setCookie, /Secure/);
-  assert.match(setCookie, /SameSite=Strict/);
-  assert.equal(db.devices.size, 1);
-  const stored = [...db.devices.values()][0];
-  assert.notEqual(setCookie.includes(stored.secret_hash), true);
+function request(path, {method = 'GET', cookie = '', agent = userAgent} = {}) {
+  const headers = {'user-agent': agent};
+  if (cookie) headers.cookie = cookie;
+  return new Request(`https://roomgap.example${path}`, {method, headers});
+}
 
-  const cookie = setCookie.split(';', 1)[0];
-  const session = await onRequestGet({request: new Request('https://roomgap.example/api/admin/session', {
-    headers: {cookie, 'user-agent': userAgent}
-  }), env: env(db)});
-  assert.equal(session.status, 200);
-  assert.equal((await session.json()).method, 'trusted_device');
+async function sessionCookie(agent = userAgent) {
+  const value = await createAdminSession('user-1', request('/admin', {agent}), env);
+  return value.split(';', 1)[0];
+}
+
+test('session reports 401 without a passkey cookie and 200 with one', async () => {
+  const anonymous = await readSession({request: request('/api/admin/session'), env});
+  assert.equal(anonymous.status, 401);
+  assert.deepEqual(await anonymous.json(), {authenticated: false});
+
+  const signedIn = await readSession({request: request('/api/admin/session', {cookie: await sessionCookie()}), env});
+  assert.equal(signedIn.status, 200);
+  const payload = await signedIn.json();
+  assert.equal(payload.authenticated, true);
+  assert.equal(payload.method, 'passkey');
+  assert.equal(payload.subject, 'user-1');
+  assert.ok(Date.parse(payload.expiresAt) > Date.now());
 });
 
-test('rejects a trusted-device cookie when the device signature changes', async () => {
-  const db = new AdminDB();
-  const login = await onRequestPost({request: new Request('https://roomgap.example/api/admin/session', {
-    method: 'POST', headers: {'content-type': 'application/json', 'user-agent': userAgent},
-    body: JSON.stringify({token: 'one-time-admin-token'})
-  }), env: env(db)});
-  const cookie = login.headers.get('set-cookie').split(';', 1)[0];
-  const response = await onRequestGet({request: new Request('https://roomgap.example/api/admin/session', {
-    headers: {cookie, 'user-agent': 'Different browser'}
-  }), env: env(db)});
+test('session rejects a cookie replayed from another browser', async () => {
+  const response = await readSession({request: request('/api/admin/session', {cookie: await sessionCookie(), agent: 'Different browser'}), env});
   assert.equal(response.status, 401);
-  assert.equal(db.devices.size, 0);
 });
 
-test('logout revokes the current trusted device and clears its cookie', async () => {
-  const db = new AdminDB();
-  const login = await onRequestPost({request: new Request('https://roomgap.example/api/admin/session', {
-    method: 'POST', headers: {'content-type': 'application/json', 'user-agent': userAgent},
-    body: JSON.stringify({token: 'one-time-admin-token'})
-  }), env: env(db)});
-  const cookie = login.headers.get('set-cookie').split(';', 1)[0];
-  const response = await onRequestDelete({request: new Request('https://roomgap.example/api/admin/session', {headers: {cookie}}), env: env(db)});
-  assert.equal(response.status, 204);
-  assert.match(response.headers.get('set-cookie'), /Max-Age=0/);
-  assert.equal(db.devices.size, 0);
+test('session rejects a malformed cookie as unauthorized', async () => {
+  const response = await readSession({request: request('/api/admin/session', {cookie: 'roomgap_admin_session=abc.@@@'}), env});
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), {authenticated: false});
 });
 
-test('collection trigger stays server-side and forwards only the configured bearer token', async () => {
+test('session reports 503 when the session secret is missing', async () => {
+  const response = await readSession({request: request('/api/admin/session'), env: {}});
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {error: '管理认证尚未配置'});
+});
+
+test('collection routes reject requests without a passkey session before proxying', async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; return new Response('{}'); };
+  const collectionEnv = {...env, ROOMGAP_AUTH_URL: 'https://collector.example/', ROOMGAP_AUTH_TOKEN: 'collector-secret'};
+  try {
+    const trigger = await triggerCollection({request: request('/api/admin/collection/trigger', {method: 'POST'}), env: collectionEnv});
+    assert.equal(trigger.status, 401);
+    const status = await readCollectionStatus({request: request('/api/admin/collection/status'), env: collectionEnv});
+    assert.equal(status.status, 401);
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('collection trigger forwards only the configured bearer token', async () => {
   const originalFetch = globalThis.fetch;
   let forwarded;
   globalThis.fetch = async (url, options) => {
@@ -97,12 +73,31 @@ test('collection trigger stays server-side and forwards only the configured bear
   };
   try {
     const response = await triggerCollection({
-      request: new Request('https://roomgap.example/api/admin/collection/trigger', {method: 'POST', headers: {'x-roomgap-admin-token': 'one-time-admin-token'}}),
-      env: {...env(new AdminDB()), ROOMGAP_AUTH_URL: 'https://collector.example/', ROOMGAP_AUTH_TOKEN: 'collector-secret'}
+      request: request('/api/admin/collection/trigger', {method: 'POST', cookie: await sessionCookie()}),
+      env: {...env, ROOMGAP_AUTH_URL: 'https://collector.example/', ROOMGAP_AUTH_TOKEN: 'collector-secret'}
     });
     assert.equal(response.status, 202);
     assert.equal(forwarded.url, 'https://collector.example/trigger');
     assert.equal(forwarded.options.headers.Authorization, 'Bearer collector-secret');
     assert.deepEqual(await response.json(), {accepted: true, status: 'started'});
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('collection status forwards the collector payload with a passkey session', async () => {
+  const originalFetch = globalThis.fetch;
+  let forwarded;
+  globalThis.fetch = async (url, options) => {
+    forwarded = {url, options};
+    return new Response(JSON.stringify({active: false, status: 'idle'}), {status: 200, headers: {'content-type': 'application/json'}});
+  };
+  try {
+    const response = await readCollectionStatus({
+      request: request('/api/admin/collection/status', {cookie: await sessionCookie()}),
+      env: {...env, ROOMGAP_AUTH_URL: 'https://collector.example/', ROOMGAP_AUTH_TOKEN: 'collector-secret'}
+    });
+    assert.equal(response.status, 200);
+    assert.equal(forwarded.url, 'https://collector.example/status');
+    assert.equal(forwarded.options.headers.Authorization, 'Bearer collector-secret');
+    assert.deepEqual(await response.json(), {active: false, status: 'idle'});
   } finally { globalThis.fetch = originalFetch; }
 });

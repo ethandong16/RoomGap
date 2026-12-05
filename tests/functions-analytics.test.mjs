@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeEvent, rangeForDays} from '../functions/_analytics.js';
+import {createAdminSession} from '../functions/_admin.js';
 import {onRequestPost} from '../functions/api/analytics/events.js';
 import {onRequestGet} from '../functions/api/analytics/summary.js';
 
@@ -48,6 +49,14 @@ test('uses Beijing midnight for analytics day ranges', () => {
   assert.equal(range.to.toISOString(), '2026-09-10T12:00:00.000Z');
 });
 
+const sessionSecret = 'session-secret-for-analytics-tests';
+
+async function adminRequest(path) {
+  const headers = {'user-agent': 'analytics test browser'};
+  const cookie = (await createAdminSession('user-1', new Request(`https://roomgap.example${path}`, {headers}), {ADMIN_SESSION_SECRET: sessionSecret})).split(';', 1)[0];
+  return new Request(`https://roomgap.example${path}`, {headers: {...headers, cookie}});
+}
+
 test('rejects invalid event requests before touching D1', async () => {
   const db = new FakeDB();
   const response = await onRequestPost({request: request({type: 'query', sessionId: 'bad id'}), env: {DB: db}});
@@ -70,11 +79,11 @@ test('writes a query event and its selected periods in one D1 batch', async () =
   assert.deepEqual(db.batches[0][2].values.slice(1), [2]);
 });
 
-test('protects the summary with the Cloudflare secret', async () => {
+test('protects the summary with a passkey session', async () => {
   const db = new FakeDB();
   const response = await onRequestGet({
     request: new Request('https://roomgap.example/api/analytics/summary'),
-    env: {DB: db, ANALYTICS_ADMIN_TOKEN: 'secret-token'}
+    env: {DB: db, ADMIN_SESSION_SECRET: sessionSecret}
   });
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), {error: '需要有效的管理授权'});
@@ -92,8 +101,8 @@ test('returns the expected D1-backed summary shape for an authorized request', a
     {results: [{id: 'event-1', timestamp: '2026-09-10T03:00:00.000Z', type: 'room_detail', sessionId: 'session-api', path: '/', data_json: '{"room":"A101"}'}]}
   ]);
   const response = await onRequestGet({
-    request: new Request('https://roomgap.example/api/analytics/summary?days=2', {headers: {'x-roomgap-admin-token': 'secret-token'}}),
-    env: {DB: db, ANALYTICS_ADMIN_TOKEN: 'secret-token'}
+    request: await adminRequest('/api/analytics/summary?days=2'),
+    env: {DB: db, ADMIN_SESSION_SECRET: sessionSecret}
   });
   assert.equal(response.status, 200);
   const payload = await response.json();

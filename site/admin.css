@@ -89,8 +89,8 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 ::selection { color: var(--on-pine); background: var(--pine); }
-button, input { font: inherit; }
-button, a, input { -webkit-tap-highlight-color: transparent; }
+button { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; cursor: pointer; }
 button:disabled { cursor: default; opacity: .42; }
 a { color: inherit; text-decoration: none; }
@@ -138,18 +138,13 @@ h1, h2, h3 { text-wrap: balance; }
 .auth-copy h2 { font-family: var(--font-display); font-size: 24px; font-weight: 550; line-height: 1.15; letter-spacing: -.02em; }
 .auth-copy p { margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .auth-icon { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border: 1px solid color-mix(in srgb, var(--pine) 20%, var(--line)); border-radius: 13px; color: var(--pine); background: var(--pine-soft); font-size: 21px; }
-#auth-form { width: min(440px, 100%); }
-#auth-form label { display: block; margin-bottom: 8px; color: var(--ink-soft); font-size: 11px; font-weight: 650; letter-spacing: .02em; }
-.token-row { display: flex; gap: 8px; }
-input { width: 100%; height: 46px; min-width: 0; padding: 0 13px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: var(--surface-soft); font-size: 13px; transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease; }
-input::placeholder { color: var(--muted); }
-input:focus:not(:focus-visible) { border-color: var(--pine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pine) 14%, transparent); }
-.token-row button, .primary-button, .refresh-button { border: 1px solid var(--pine); color: var(--on-pine); background: var(--pine); font-weight: 680; white-space: nowrap; box-shadow: 0 8px 20px color-mix(in srgb, var(--pine) 18%, transparent), inset 0 1px 0 rgb(255 255 255 / 14%); transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .2s var(--ease-spring), box-shadow .2s ease; touch-action: manipulation; }
+.auth-actions { width: min(360px, 100%); display: flex; flex-direction: column; gap: 6px; }
+.passkey-button { display: inline-flex; height: 46px; align-items: center; justify-content: center; padding: 0 17px; border: 1px solid var(--pine); border-radius: 14px; color: var(--on-pine); background: var(--pine); font-size: 12px; font-weight: 680; text-align: center; text-decoration: none; white-space: nowrap; box-shadow: 0 8px 20px color-mix(in srgb, var(--pine) 18%, transparent), inset 0 1px 0 rgb(255 255 255 / 14%); transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .2s var(--ease-spring), box-shadow .2s ease; touch-action: manipulation; }
+.primary-button, .refresh-button { border: 1px solid var(--pine); color: var(--on-pine); background: var(--pine); font-weight: 680; white-space: nowrap; box-shadow: 0 8px 20px color-mix(in srgb, var(--pine) 18%, transparent), inset 0 1px 0 rgb(255 255 255 / 14%); transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .2s var(--ease-spring), box-shadow .2s ease; touch-action: manipulation; }
 @media (hover: hover) and (pointer: fine) {
-  .token-row button:hover, .primary-button:hover, .refresh-button:hover { background: var(--pine-deep); border-color: var(--pine-deep); transform: translateY(-1px); }
+  .passkey-button:hover, .primary-button:hover, .refresh-button:hover { background: var(--pine-deep); border-color: var(--pine-deep); transform: translateY(-1px); }
 }
-.token-row button:active, .primary-button:active, .refresh-button:active { transform: translateY(1px) scale(.97); box-shadow: 0 2px 6px color-mix(in srgb, var(--pine) 16%, transparent), inset 0 1px 0 rgb(255 255 255 / 10%); transition-duration: .08s; }
-.token-row button { height: 46px; padding: 0 17px; border-radius: 14px; font-size: 12px; }
+.passkey-button:active, .primary-button:active, .refresh-button:active { transform: translateY(1px) scale(.97); box-shadow: 0 2px 6px color-mix(in srgb, var(--pine) 16%, transparent), inset 0 1px 0 rgb(255 255 255 / 10%); transition-duration: .08s; }
 .form-error { min-height: 18px; margin-top: 7px; color: var(--danger); font-size: 11.5px; }
 
 .dashboard-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 28px 0 16px; }
@@ -232,7 +227,6 @@ td:nth-child(3) { color: var(--muted); font-family: var(--font-mono); font-size:
 @media (max-width: 900px) {
   .admin-header-inner, .admin-shell, .admin-footer { width: min(100% - 32px, 1240px); }
   .auth-panel { align-items: stretch; flex-direction: column; gap: 18px; }
-  #auth-form { width: 100%; }
   .collection-panel { grid-template-columns: minmax(0, 1fr) auto; }
   .collection-actions { grid-column: 1 / -1; justify-content: flex-end; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -269,7 +263,7 @@ td:nth-child(3) { color: var(--muted); font-family: var(--font-mono); font-size:
 }
 
 @media (hover: none), (pointer: coarse) {
-  .admin-nav > a, .token-row button, .refresh-button, .logout-button, .range-picker button, .primary-button, .secondary-button { min-height: 44px; }
+  .admin-nav > a, .passkey-button, .refresh-button, .logout-button, .range-picker button, .primary-button, .secondary-button { min-height: 44px; }
   .range-picker button, .theme-option, .logout-button { min-width: 44px; }
   .theme-option { position: relative; }
   .theme-option::after { content: ""; position: absolute; inset: -8px -1px; }
@@ -282,8 +276,7 @@ td:nth-child(3) { color: var(--muted); font-family: var(--font-mono); font-size:
   .theme-option,
   .auth-panel,
   .auth-icon,
-  .token-row button,
-  input,
+  .passkey-button,
   .refresh-button,
   .range-picker button,
   .logout-button,

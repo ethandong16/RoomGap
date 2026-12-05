@@ -4,6 +4,13 @@ const number = value => new Intl.NumberFormat('zh-CN').format(Number(value) || 0
 const timeFormat = new Intl.DateTimeFormat('zh-CN', {timeZone:'Asia/Shanghai', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {timeZone:'Asia/Shanghai', month:'2-digit', day:'2-digit'});
 const state = {days:7, authenticated:false};
+const authMessages = {
+  state:'登录状态已失效，请重新使用 Passkey 登录',
+  denied:'Pocket ID 登录已取消',
+  forbidden:'当前账号没有管理权限',
+  verify:'管理认证失败，请重试',
+  unavailable:'暂时无法连接管理认证服务'
+};
 
 function formatTime(value) { try { return timeFormat.format(new Date(value)); } catch { return '—'; } }
 function formatDay(value) { try { return dateFormat.format(new Date(`${value}T00:00:00+08:00`)); } catch { return value; } }
@@ -77,12 +84,12 @@ async function loadDashboard() {
   $('refresh-button').disabled = true;
   try {
     const response = await fetch(`/api/analytics/summary?days=${state.days}`, {cache:'no-store'});
+    if (response.status === 401) return showLogin('登录已过期，请重新使用 Passkey 登录');
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw Error(payload.error || '观测数据加载失败');
     renderDashboard(payload);
   } catch (error) {
-    if (error.message.includes('授权')) showLogin(error.message);
-    else setError(`${error.message}。请确认 Cloudflare Pages 已绑定 D1，并完成管理环境配置。`);
+    setError(`${error.message}。请确认 Cloudflare Pages 已绑定 D1，并完成管理环境配置。`);
   } finally { $('refresh-button').disabled = false; }
 }
 
@@ -106,7 +113,7 @@ async function loadCollectionStatus() {
   try {
     const response = await fetch('/api/admin/collection/status', {cache:'no-store'});
     const payload = await response.json().catch(() => ({}));
-    if (response.status === 401) return showLogin('设备授权已失效，请重新验证');
+    if (response.status === 401) return showLogin('登录已过期，请重新使用 Passkey 登录');
     if (!response.ok) throw Error(payload.error || '采集状态读取失败');
     renderCollectionStatus(payload);
   } catch (error) {
@@ -116,13 +123,23 @@ async function loadCollectionStatus() {
   } finally { $('collection-refresh').disabled = false; }
 }
 
-async function checkSession() {
+function readAuthMessage() {
+  const url = new URL(location.href);
+  const code = url.searchParams.get('auth');
+  if (!code) return '';
+  url.searchParams.delete('auth');
+  history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  return authMessages[code] || '';
+}
+
+async function checkSession(authMessage = '') {
   try {
     const response = await fetch('/api/admin/session', {cache:'no-store'});
-    if (!response.ok) return showLogin();
+    if (response.status === 503) return showLogin('管理认证尚未配置');
+    if (response.status !== 200) return showLogin(authMessage);
     showDashboard();
     await Promise.all([loadDashboard(), loadCollectionStatus()]);
-  } catch { showLogin('无法连接管理认证服务'); }
+  } catch { showLogin(authMessage || '无法连接管理认证服务'); }
 }
 
 function applyTheme(preference, persist = true) {
@@ -136,23 +153,6 @@ function applyTheme(preference, persist = true) {
   if (persist) try { localStorage.setItem('roomgap-theme', selected); } catch {}
 }
 
-$('auth-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const token = $('admin-token').value.trim();
-  $('auth-error').textContent = token ? '' : '请输入管理令牌';
-  if (!token) return;
-  const button = event.submitter;
-  if (button) button.disabled = true;
-  try {
-    const response = await fetch('/api/admin/session', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({token})});
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw Error(payload.error || '设备验证失败');
-    $('admin-token').value = '';
-    showDashboard();
-    await Promise.all([loadDashboard(), loadCollectionStatus()]);
-  } catch (error) { $('auth-error').textContent = error.message; }
-  finally { if (button) button.disabled = false; }
-});
 document.querySelector('.range-picker').addEventListener('click', event => {
   const button = event.target.closest('button[data-days]');
   if (!button) return;
@@ -168,20 +168,24 @@ $('collection-trigger').addEventListener('click', async () => {
   try {
     const response = await fetch('/api/admin/collection/trigger', {method:'POST'});
     const payload = await response.json().catch(() => ({}));
-    if (response.status === 401) return showLogin('设备授权已失效，请重新验证');
+    if (response.status === 401) return showLogin('登录已过期，请重新使用 Passkey 登录');
     if (!response.ok) throw Error(payload.error || payload.reason || '二维码触发失败');
     await loadCollectionStatus();
   } catch (error) { setError(error.message); $('collection-trigger').disabled = false; }
 });
 $('logout-button').addEventListener('click', async () => {
-  await fetch('/api/admin/session', {method:'DELETE'}).catch(()=>{});
+  let logoutUrl = '/admin';
+  try {
+    const response = await fetch('/api/admin/auth/logout', {method:'POST'});
+    const payload = await response.json();
+    if (typeof payload.logoutUrl === 'string' && payload.logoutUrl) logoutUrl = payload.logoutUrl;
+  } catch {}
   showLogin();
-  $('admin-token').value = '';
-  $('admin-token').focus();
+  location.href = logoutUrl;
 });
 document.querySelector('.theme-switcher').addEventListener('click', event => {
   const button = event.target.closest('button[data-theme]');
   if (button) applyTheme(button.dataset.theme);
 });
 applyTheme(document.documentElement.dataset.themePreference || 'system', false);
-checkSession();
+checkSession(readAuthMessage());
