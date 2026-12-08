@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "catalogDigest": "9707938f3d7dbc8432d226f7e8cf3f407f5a30a90e60af81fd64c29259a323ca",
+  "catalogDigest": "b630cd1933848929497dad23b2889f7cdfcc8466544ab71c74e10c73459fca5d",
   "periods": 13,
   "roomReference": "room字段为rooms.json的零起始数组索引",
   "weekBundle": "weeks/YYYY-MM-DD.json；weekStart为周一，rooms为候选教室在rooms.json的下标，days[].masks与rooms顺序一致，元素为[freeMask,occupiedMask,unknownMask]",
