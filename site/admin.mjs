@@ -27,11 +27,64 @@ function showDashboard() {
   $('dashboard').hidden = false;
 }
 
+const VIEW_LABELS = {time: '找空教室', room: '查教室'};
+const LAYOUT_LABELS = {cards: '卡片', floors: '楼层剖面', matrix: '日程表'};
+const SOURCE_LABELS = {card: '卡片', matrix: '日程表', floor_stack: '楼层剖面', url: '分享链接'};
+const TRIGGER_LABELS = {
+  init: '首屏加载',
+  url_restore: '链接恢复',
+  form_submit: '点击查询',
+  view_mode: '切换模式',
+  now_period: '现在哪有空',
+  campus: '切换校区',
+  building: '选择楼栋',
+  building_card: '点选楼栋卡',
+  floor_tab: '楼层标签',
+  floor_slab: '楼层剖面',
+  back_to_buildings: '返回楼栋',
+  period_toggle: '点选节次',
+  period_preset: '整节预设',
+  period_clear: '清空节次',
+  capacity: '筛选容量',
+  type: '筛选类型',
+  search: '搜索输入',
+  clear_search: '清空搜索',
+  date_step: '切前/后日',
+  date_pick: '挑选日期',
+  week_date_jump: '周表跳转',
+  reset_filters: '重置筛选',
+  clear_additional: '清除附加筛选',
+  auto: '自动更新'
+};
+const UI_ACTION_LABELS = {
+  period_toggle: '点选节次',
+  period_preset: '整节预设',
+  period_clear: '清空节次',
+  floor_tab: '楼层标签',
+  floor_slab: '楼层剖面',
+  back_to_buildings: '返回楼栋',
+  date_step: '日期切换',
+  date_pick: '挑选日期',
+  week_date_jump: '周表跳转',
+  reset_filters: '重置筛选',
+  clear_additional: '清除筛选',
+  clear_search: '清空搜索',
+  load_more: '加载更多',
+  author_open: '查看作者',
+  copy_qq: '复制 QQ',
+  contact_click: '联系方式',
+  data_note_jump: '跳转说明',
+  back_to_top: '回到顶部',
+  form_submit: '提交查询'
+};
+
 function renderMetrics(metrics) {
   $('metric-visits').textContent = number(metrics.visits);
   $('metric-sessions').textContent = number(metrics.sessions);
   $('metric-queries').textContent = number(metrics.queries);
   $('metric-details').textContent = number(metrics.details);
+  const interactions = $('interaction-total');
+  if (interactions) interactions.textContent = `${number(metrics.interactions)} 次交互`;
 }
 
 function renderTrend(daily) {
@@ -52,10 +105,77 @@ function renderRankList(id, rows) {
 
 function eventDescription(event) {
   const data = event.data || {};
-  if (event.type === 'page_view') return ['访问首页', '打开查询页面'];
-  if (event.type === 'query') return ['提交查询', `${data.date ? `查询日期 ${data.date}` : '查询日期未知'} · ${data.campus || '全部校区'} · ${data.building || '全部教学楼'} · ${(data.periods || []).map(period => `第 ${period} 节`).join('、') || '未选节次'} · ${number(data.resultCount)} 间结果`];
-  if (event.type === 'room_detail') return ['查看详情', `${data.campus || '未知校区'} · ${data.building || '未知教学楼'} · ${data.room || '未知教室'}`];
-  if (event.type === 'theme_change') return ['切换主题', data.theme || 'system'];
+  if (event.type === 'page_view') {
+    const parts = [
+      data.view ? VIEW_LABELS[data.view] || data.view : '',
+      data.layout ? LAYOUT_LABELS[data.layout] || data.layout : '',
+      data.viewport ? (data.viewport === 'mobile' ? '窄屏' : '宽屏') : '',
+      data.hasUrlQuery ? '带分享参数' : '',
+      data.theme ? `主题 ${data.theme}` : ''
+    ].filter(Boolean);
+    return ['访问首页', parts.length ? parts.join(' · ') : '打开查询页面'];
+  }
+  if (event.type === 'query') {
+    const periods = (data.periods || []).map(period => `第 ${period} 节`).join('、') || '未选节次';
+    const countUnit = data.resultKind === 'buildings' ? '栋结果' : '间结果';
+    const extras = [
+      data.view ? `${VIEW_LABELS[data.view] || data.view}${data.layout ? `/${LAYOUT_LABELS[data.layout] || data.layout}` : ''}` : '',
+      data.floor && data.floor !== '全部楼层' ? data.floor : '',
+      Number(data.minCapacity) > 0 ? `≥ ${number(data.minCapacity)} 人` : '',
+      data.type ? `类型 ${data.type}` : '',
+      data.search ? `搜索 “${data.search}”` : '',
+      data.trigger ? `来自 ${TRIGGER_LABELS[data.trigger] || data.trigger}` : ''
+    ].filter(Boolean);
+    const base = `${data.date ? `查询日期 ${data.date}` : '查询日期未知'} · ${data.campus || '全部校区'} · ${data.building || '全部教学楼'} · ${periods} · ${number(data.resultCount)} ${countUnit}`;
+    return ['提交查询', extras.length ? `${base} · ${extras.join(' · ')}` : base];
+  }
+  if (event.type === 'room_detail') {
+    const extras = [
+      data.floor && data.floor !== '全部楼层' ? data.floor : '',
+      data.source ? `经 ${SOURCE_LABELS[data.source] || data.source}` : '',
+      data.date || ''
+    ].filter(Boolean);
+    const base = `${data.campus || '未知校区'} · ${data.building || '未知教学楼'} · ${data.room || '未知教室'}`;
+    return ['查看详情', extras.length ? `${base} · ${extras.join(' · ')}` : base];
+  }
+  if (event.type === 'theme_change') {
+    const detail = [data.theme || 'system', data.resolved ? `显示 ${data.resolved}` : '', data.source || ''].filter(Boolean).join(' · ');
+    return ['切换主题', detail];
+  }
+  if (event.type === 'view_mode') {
+    const target = VIEW_LABELS[data.view] || data.view || '找空教室';
+    const route = data.from ? `${VIEW_LABELS[data.from] || data.from} → ${target}` : target;
+    return ['切换模式', [route, data.source === 'keyboard' ? '键盘' : ''].filter(Boolean).join(' · ')];
+  }
+  if (event.type === 'results_view') {
+    const target = LAYOUT_LABELS[data.layout] || data.layout || '卡片';
+    const route = data.from ? `${LAYOUT_LABELS[data.from] || data.from} → ${target}` : target;
+    const parts = [route, data.building || '', data.resultCount !== undefined ? `${number(data.resultCount)} 间` : ''].filter(Boolean);
+    return ['切换视图', parts.join(' · ')];
+  }
+  if (event.type === 'now_period') {
+    const periods = (data.periods || []).map(period => `第 ${period} 节`).join('、') || '当前节次';
+    return ['现在哪有空', [data.block || '', periods, data.date || ''].filter(Boolean).join(' · ')];
+  }
+  if (event.type === 'bell_dialog') {
+    const title = data.action === 'close' ? '关闭作息表' : '查看作息表';
+    const parts = [data.view ? VIEW_LABELS[data.view] || data.view : '', data.closeMethod ? `方式 ${data.closeMethod}` : ''].filter(Boolean);
+    return [title, parts.join(' · ') || '作息时间弹窗'];
+  }
+  if (event.type === 'ui_action') {
+    const title = UI_ACTION_LABELS[data.action] || '界面操作';
+    const parts = [data.detail || '', data.target || '', data.value || '', data.count !== undefined ? `计数 ${number(data.count)}` : ''].filter(Boolean);
+    return [title, parts.join(' · ') || data.action || ''];
+  }
+  if (event.type === 'client_error') {
+    const parts = [
+      data.stage || '',
+      data.date || '',
+      typeof data.fallbackOk === 'boolean' ? (data.fallbackOk ? '回退成功' : '回退失败') : '',
+      data.message || ''
+    ].filter(Boolean);
+    return ['异常 / 回退', parts.join(' · ') || '客户端异常'];
+  }
   return [event.type, ''];
 }
 
@@ -74,6 +194,9 @@ function renderDashboard(payload) {
   renderRankList('popular-buildings', payload.popular?.buildings);
   renderRankList('popular-periods', payload.popular?.periods);
   renderRankList('popular-rooms', payload.popular?.rooms);
+  renderRankList('popular-layouts', payload.popular?.layouts);
+  renderRankList('popular-actions', payload.popular?.actions);
+  renderRankList('popular-filters', payload.popular?.filters);
   renderRecent(payload.recent || []);
   $('last-updated').textContent = `更新于 ${formatTime(payload.generatedAt)}`;
 }

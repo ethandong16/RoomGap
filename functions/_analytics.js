@@ -1,10 +1,31 @@
-const allowedTypes = new Set(['page_view', 'query', 'room_detail', 'theme_change']);
+const allowedTypes = new Set([
+  'page_view',
+  'query',
+  'room_detail',
+  'theme_change',
+  'view_mode',
+  'results_view',
+  'now_period',
+  'bell_dialog',
+  'ui_action',
+  'client_error',
+]);
+const validViews = new Set(['time', 'room']);
+const validLayouts = new Set(['cards', 'floors', 'matrix']);
+const validResultKinds = new Set(['rooms', 'buildings']);
+const validDetailSources = new Set(['card', 'matrix', 'floor_stack', 'url']);
+const validThemes = new Set(['system', 'light', 'dark']);
+const validViewports = new Set(['mobile', 'desktop']);
 const maxStringLength = 120;
 const maxBodyBytes = 32 * 1024;
 
 function stringValue(value, fallback = '') {
   if (typeof value !== 'string') return fallback;
   return value.trim().slice(0, maxStringLength);
+}
+
+function optionalEnum(value, allowed) {
+  return typeof value === 'string' && allowed.has(value) ? value : null;
 }
 
 function dateValue(value) {
@@ -24,19 +45,134 @@ function numericValue(value, fallback = 0) {
 
 function eventData(type, input) {
   const source = input && typeof input === 'object' ? input : {};
-  if (type === 'query') return {
-    date: dateValue(source.date),
-    campus: stringValue(source.campus, '全部校区'),
-    building: stringValue(source.building, '全部教学楼'),
-    periods: periodsValue(source.periods),
-    resultCount: numericValue(source.resultCount)
-  };
-  if (type === 'room_detail') return {
-    room: stringValue(source.room, '未知教室'),
-    campus: stringValue(source.campus, '未知校区'),
-    building: stringValue(source.building, '未知教学楼')
-  };
-  if (type === 'theme_change') return {theme: ['system', 'light', 'dark'].includes(source.theme) ? source.theme : 'system'};
+  if (type === 'page_view') {
+    const out = {};
+    const view = optionalEnum(source.view, validViews);
+    const layout = optionalEnum(source.layout, validLayouts);
+    const theme = optionalEnum(source.theme, validThemes);
+    const viewport = optionalEnum(source.viewport, validViewports);
+    if (view) out.view = view;
+    if (layout) out.layout = layout;
+    if (typeof source.hasUrlQuery === 'boolean') out.hasUrlQuery = source.hasUrlQuery;
+    if (theme) out.theme = theme;
+    if (viewport) out.viewport = viewport;
+    return out;
+  }
+  if (type === 'query') {
+    const out = {
+      date: dateValue(source.date),
+      campus: stringValue(source.campus, '全部校区'),
+      building: stringValue(source.building, '全部教学楼'),
+      periods: periodsValue(source.periods),
+      resultCount: numericValue(source.resultCount)
+    };
+    const view = optionalEnum(source.view, validViews);
+    const layout = optionalEnum(source.layout, validLayouts);
+    const resultKind = optionalEnum(source.resultKind, validResultKinds);
+    const floor = stringValue(source.floor);
+    const roomType = stringValue(source.type);
+    const search = stringValue(source.search);
+    const trigger = stringValue(source.trigger);
+    if (view) out.view = view;
+    if (layout) out.layout = layout;
+    if (floor) out.floor = floor;
+    if (source.minCapacity !== undefined && Number(source.minCapacity) > 0) out.minCapacity = numericValue(source.minCapacity);
+    if (roomType) out.type = roomType;
+    if (search) out.search = search;
+    if (resultKind) out.resultKind = resultKind;
+    if (trigger) out.trigger = trigger.slice(0, 48);
+    return out;
+  }
+  if (type === 'room_detail') {
+    const out = {
+      room: stringValue(source.room, '未知教室'),
+      campus: stringValue(source.campus, '未知校区'),
+      building: stringValue(source.building, '未知教学楼')
+    };
+    const floor = stringValue(source.floor);
+    const view = optionalEnum(source.view, validViews);
+    const layout = optionalEnum(source.layout, validLayouts);
+    const detailSource = optionalEnum(source.source, validDetailSources);
+    const date = dateValue(source.date);
+    if (floor) out.floor = floor;
+    if (view) out.view = view;
+    if (layout) out.layout = layout;
+    if (detailSource) out.source = detailSource;
+    if (date) out.date = date;
+    return out;
+  }
+  if (type === 'theme_change') {
+    const out = {theme: optionalEnum(source.theme, validThemes) || 'system'};
+    const resolved = optionalEnum(source.resolved, new Set(['light', 'dark']));
+    const src = stringValue(source.source);
+    if (resolved) out.resolved = resolved;
+    if (src) out.source = src.slice(0, 24);
+    return out;
+  }
+  if (type === 'view_mode') {
+    const out = {view: optionalEnum(source.view, validViews) || 'time'};
+    const from = optionalEnum(source.from, validViews);
+    const layout = optionalEnum(source.layout, validLayouts);
+    const src = stringValue(source.source);
+    if (from) out.from = from;
+    if (layout) out.layout = layout;
+    if (src) out.source = src.slice(0, 24);
+    return out;
+  }
+  if (type === 'results_view') {
+    const out = {layout: optionalEnum(source.layout, validLayouts) || 'cards'};
+    const from = optionalEnum(source.from, validLayouts);
+    const view = optionalEnum(source.view, validViews);
+    const building = stringValue(source.building);
+    if (from) out.from = from;
+    if (view) out.view = view;
+    if (building) out.building = building;
+    if (source.resultCount !== undefined) out.resultCount = numericValue(source.resultCount);
+    return out;
+  }
+  if (type === 'now_period') {
+    const out = {
+      periods: periodsValue(source.periods),
+      block: stringValue(source.block, ''),
+      verified: Boolean(source.verified)
+    };
+    const date = dateValue(source.date);
+    if (date) out.date = date;
+    return out;
+  }
+  if (type === 'bell_dialog') {
+    const out = {action: source.action === 'close' ? 'close' : 'open'};
+    const view = optionalEnum(source.view, validViews);
+    const closeMethod = stringValue(source.closeMethod);
+    if (view) out.view = view;
+    if (closeMethod) out.closeMethod = closeMethod.slice(0, 24);
+    return out;
+  }
+  if (type === 'ui_action') {
+    const out = {action: stringValue(source.action, 'unknown').slice(0, 48) || 'unknown'};
+    const target = stringValue(source.target);
+    const detail = stringValue(source.detail);
+    const value = stringValue(source.value);
+    const view = optionalEnum(source.view, validViews);
+    const layout = optionalEnum(source.layout, validLayouts);
+    if (target) out.target = target;
+    if (detail) out.detail = detail;
+    if (value) out.value = value;
+    if (view) out.view = view;
+    if (layout) out.layout = layout;
+    if (source.count !== undefined) out.count = numericValue(source.count);
+    return out;
+  }
+  if (type === 'client_error') {
+    const out = {
+      stage: stringValue(source.stage, 'unknown').slice(0, 48) || 'unknown',
+      message: stringValue(source.message, '')
+    };
+    const date = dateValue(source.date);
+    if (date) out.date = date;
+    if (typeof source.fallbackOk === 'boolean') out.fallbackOk = source.fallbackOk;
+    return out;
+  }
   return {};
 }
 

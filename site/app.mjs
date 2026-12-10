@@ -151,6 +151,9 @@ let authorTrigger;
 let bellTrigger;
 let dialogToken = 0;
 let lastTrackedQuery = '';
+let pendingQueryTrigger = 'init';
+let searchTrackTimer = 0;
+let deferredSearchQuery = null;
 let activeRoomId = null;
 let applyingUrl = false;
 let nowBlock = null;
@@ -193,7 +196,13 @@ const analytics = (() => {
   }
   return {track};
 })();
-analytics.track('page_view');
+analytics.track('page_view', {
+  view: initialUrlState.mode,
+  layout: initialUrlState.layout,
+  hasUrlQuery: location.search.length > 1,
+  theme: themePreference,
+  viewport: narrowViewportMedia.matches ? 'mobile' : 'desktop'
+});
 
 const rippleSelector = '.query-submit, .period-option, .building-card';
 function spawnButtonRipple(event) {
@@ -272,6 +281,7 @@ function applyTheme(preference, {persist = true} = {}) {
     button.tabIndex = selected ? 0 : -1;
   }
   if (persist) try { localStorage.setItem('roomgap-theme', themePreference); } catch {}
+  return theme;
 }
 function selectedPeriodList() {
   if (!selectedPeriods.size) return [];
@@ -453,6 +463,7 @@ async function applyUrlState(state) {
       renderFloorTabs();
       renderPeriodPicker();
       updateViewChrome();
+      setPendingQueryTrigger('url_restore');
       if (controls.date.value !== previous.date || !currentDay) await loadSelectedDay();
       else renderResults();
     }
@@ -734,6 +745,16 @@ function togglePeriod(period, {fromMatrix = false} = {}) {
   const selecting = !selectedPeriods.has(period);
   if (selecting) selectedPeriods.add(period);
   else selectedPeriods.delete(period);
+  analytics.track('ui_action', {
+    action: 'period_toggle',
+    target: fromMatrix ? 'matrix' : 'picker',
+    detail: `第 ${period} 节`,
+    value: selecting ? 'select' : 'deselect',
+    view: viewMode,
+    layout: resultsView,
+    count: selectedPeriods.size
+  });
+  setPendingQueryTrigger('period_toggle');
   renderPeriodPicker(selecting ? period : null);
   renderResults({instant: true});
   if (fromMatrix) {
@@ -989,6 +1010,13 @@ function paintCards(append = false, instant = false) {
 function appendMoreRooms() {
   if (noteJumpHeld || loading || hadError || !currentDay || resultsView !== 'cards' || visibleCount >= matches.length || els.loadMore.hidden) return;
   visibleCount += 24;
+  analytics.track('ui_action', {
+    action: 'load_more',
+    count: Math.min(visibleCount, matches.length),
+    value: String(matches.length),
+    view: viewMode,
+    layout: resultsView
+  });
   paintCards(true, false);
   announce(`已显示 ${Math.min(visibleCount, matches.length)} 间教室，共 ${matches.length} 间`);
 }
@@ -1014,6 +1042,7 @@ function releaseLoadMoreAfterNote() {
 
 els.dataNoteLink.addEventListener('click', event => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  analytics.track('ui_action', {action: 'data_note_jump', view: viewMode});
   holdLoadMoreForNote();
 });
 
@@ -1092,9 +1121,19 @@ function renderResultsViewSwitch({canFloors, canMatrix}) {
   }
 }
 
-function setResultsView(view) {
+function setResultsView(view, {source = 'click'} = {}) {
   if (!['cards', 'floors', 'matrix'].includes(view) || view === resultsView) return;
+  flushPendingSearchTrack();
+  const from = resultsView;
   resultsView = view;
+  analytics.track('results_view', {
+    layout: resultsView,
+    from,
+    view: viewMode,
+    building: controls.building.value ? buildingLabelFromKey(controls.building.value) : '',
+    resultCount: matches.length,
+    source
+  });
   renderResults();
 }
 
@@ -1234,7 +1273,45 @@ function renderFloorStack(entries) {
   };
 }
 
+function cancelPendingSearchTrack() {
+  clearTimeout(searchTrackTimer);
+  searchTrackTimer = 0;
+  deferredSearchQuery = null;
+}
+
+function setPendingQueryTrigger(trigger) {
+  cancelPendingSearchTrack();
+  pendingQueryTrigger = trigger;
+}
+
+function emitQueryIfChanged(queryData) {
+  const signature = JSON.stringify({
+    view: queryData.view,
+    date: queryData.date,
+    campus: queryData.campus,
+    building: queryData.building,
+    floor: queryData.floor,
+    minCapacity: queryData.minCapacity,
+    type: queryData.type,
+    periods: queryData.periods,
+    search: queryData.search,
+    resultKind: queryData.resultKind
+  });
+  if (signature === lastTrackedQuery) return;
+  lastTrackedQuery = signature;
+  analytics.track('query', queryData);
+}
+
+function flushPendingSearchTrack() {
+  if (!searchTrackTimer || !deferredSearchQuery) return;
+  const payload = deferredSearchQuery;
+  cancelPendingSearchTrack();
+  emitQueryIfChanged(payload);
+}
+
 function trackQuery(resultCount, resultKind) {
+  const trigger = pendingQueryTrigger || 'auto';
+  pendingQueryTrigger = '';
   const queryData = {
     view: viewMode,
     layout: resultsView,
@@ -1242,16 +1319,28 @@ function trackQuery(resultCount, resultKind) {
     campus: controls.campus.selectedOptions[0]?.textContent || '全部校区',
     building: controls.building.value ? buildingLabelFromKey(controls.building.value) : '全部教学楼',
     floor: currentFloor ? floorLabel(currentFloor === 'unknown' ? null : Number(currentFloor)) : '全部楼层',
+    minCapacity: Number(controls.capacity.value) || 0,
+    type: typeLabel(controls.type.value),
     periods: selectedPeriodList(),
     search: controls.search.value.trim(),
     resultCount,
-    resultKind
+    resultKind,
+    trigger
   };
-  const signature = JSON.stringify(queryData);
-  if (signature !== lastTrackedQuery) {
-    lastTrackedQuery = signature;
-    analytics.track('query', queryData);
+  // Debounce analytics during live search typing so UI renders stay immediate without per-keystroke beacon noise.
+  if (trigger === 'search') {
+    deferredSearchQuery = queryData;
+    clearTimeout(searchTrackTimer);
+    searchTrackTimer = setTimeout(() => {
+      searchTrackTimer = 0;
+      const pending = deferredSearchQuery;
+      deferredSearchQuery = null;
+      if (pending) emitQueryIfChanged(pending);
+    }, 600);
+    return;
   }
+  cancelPendingSearchTrack();
+  emitQueryIfChanged(queryData);
 }
 
 function renderRoomResults(entries, options, {instant = false} = {}) {
@@ -1304,7 +1393,13 @@ function renderBuildingOverview(groups, {mode, instant = false}) {
       searching ? '换一个房号、楼栋或类型试试，也可以清除搜索。' : '试试切换校区，或重置筛选条件。',
       searching ? '清除搜索' : '重置筛选',
       () => {
-        if (searching) { controls.search.value = ''; renderPeriodPicker(); renderResults(); }
+        if (searching) {
+          controls.search.value = '';
+          analytics.track('ui_action', {action: 'clear_search', view: viewMode});
+          setPendingQueryTrigger('clear_search');
+          renderPeriodPicker();
+          renderResults();
+        }
         else resetFilters();
       });
     announce('没有匹配的楼栋');
@@ -1417,6 +1512,7 @@ async function loadSelectedDay() {
   } catch (error) {
     if (controls.date.value !== date) return;
     loading = false; hadError = true;
+    analytics.track('client_error', {stage: 'day_load', message: error?.message || String(error), date});
     els.resultsSection.setAttribute('aria-busy', 'false');
     setResultsTitle('暂时无法查询', {tail: false});
     showState('error', '教室安排没有加载成功', error.message, '重新加载数据', () => initialize());
@@ -1431,6 +1527,8 @@ function clearAdditional() {
   controls.search.value = '';
   controls.capacity.value = '0';
   controls.type.value = '';
+  analytics.track('ui_action', {action: 'clear_additional', view: viewMode, layout: resultsView});
+  setPendingQueryTrigger('clear_additional');
   renderFloorTabs();
   renderPeriodPicker();
   renderResults();
@@ -1438,6 +1536,8 @@ function clearAdditional() {
 function backToBuildings() {
   controls.building.value = '';
   currentFloor = '';
+  analytics.track('ui_action', {action: 'back_to_buildings', target: els.backToBuildings.textContent.trim(), view: viewMode, layout: resultsView});
+  setPendingQueryTrigger('back_to_buildings');
   renderFloorTabs();
   renderPeriodPicker();
   renderResults();
@@ -1449,6 +1549,8 @@ function resetFilters() {
   controls.building.value = ''; controls.search.value = ''; controls.capacity.value = '0'; controls.type.value = '';
   currentFloor = ''; selectedPeriods.clear();
   viewMode = 'time'; resultsView = 'cards';
+  analytics.track('ui_action', {action: 'reset_filters', view: viewMode, layout: resultsView});
+  setPendingQueryTrigger('reset_filters');
   renderFloorTabs();
   renderPeriodPicker();
   saveCampus();
@@ -1457,14 +1559,17 @@ function resetFilters() {
   if (controls.date.value !== defaultDate) { controls.date.value = defaultDate; loadSelectedDay(); }
   else renderResults();
 }
-function setView(view, {track = true} = {}) {
+function setView(view, {track = true, source = 'click'} = {}) {
   const nextView = view === 'room' ? 'room' : 'time';
   if (nextView === viewMode) return;
+  flushPendingSearchTrack();
+  const from = viewMode;
   viewMode = nextView;
   if (viewMode === 'time' && resultsView === 'floors') resultsView = 'cards';
   updateViewChrome();
   syncDateLabels();
-  if (track) analytics.track('view_mode', {view: viewMode});
+  if (track) analytics.track('view_mode', {view: viewMode, from, layout: resultsView, source});
+  setPendingQueryTrigger('view_mode');
   updateUrl({push: true});
   renderResults();
 }
@@ -1599,14 +1704,24 @@ function roomWeekMarkup(room, weekData) {
     <p class="detail-note">排课快照不保证实际开放，未知节次不算空闲。第9节是非教学空档，有记录占用时仍按占用显示；数据不含钟点时间。</p>`;
 }
 
-async function openRoom(roomId, trigger, {fromUrl = false} = {}) {
+async function openRoom(roomId, trigger, {fromUrl = false, source} = {}) {
   const room = roomById.get(roomId);
   if (!room) return;
   const index = roomIndexById.get(room.id);
   const state = currentDay?.rooms?.[index];
   if (!state) return;
   const meta = roomMetaByIndex[index];
-  analytics.track('room_detail', {room: room.name, campus: room.campus, building: buildingLabel(room), floor: floorLabel(meta ? meta.floor : floorOf(room))});
+  const detailSource = source || (fromUrl ? 'url' : resultsView === 'matrix' ? 'matrix' : resultsView === 'floors' ? 'floor_stack' : 'card');
+  analytics.track('room_detail', {
+    room: room.name,
+    campus: room.campus,
+    building: buildingLabel(room),
+    floor: floorLabel(meta ? meta.floor : floorOf(room)),
+    view: viewMode,
+    layout: resultsView,
+    source: detailSource,
+    date: controls.date.value
+  });
   roomCloser.cancel();
   detailTrigger = trigger;
   detailRoomId = room.id;
@@ -1643,12 +1758,18 @@ async function openRoom(roomId, trigger, {fromUrl = false} = {}) {
   try {
     const week = await catalog.loadWeek(dates[0]);
     weekData = buildWeekDataFromBundle(week, index, dates);
-  } catch {
+  } catch (error) {
     weekData = await Promise.all(dates.map(async date => {
       if (!dateInTerm(date, catalog.term)) return {date, unavailable: true};
       try { return {date, day: await catalog.loader.load(date)}; }
       catch { return {date, error: true}; }
     }));
+    analytics.track('client_error', {
+      stage: 'week_fallback',
+      message: error?.message || String(error),
+      date: controls.date.value,
+      fallbackOk: weekData.every(day => !day.error)
+    });
   }
   if (token !== dialogToken || !els.roomDialog.open) return;
   els.dialogBody.innerHTML = roomWeekMarkup(room, weekData);
@@ -1711,6 +1832,7 @@ async function initialize() {
     els.dataMeta.textContent = `数据快照采集于 ${captured}（北京时间）`;
     els.filters.disabled = false;
     updateViewChrome();
+    setPendingQueryTrigger('init');
     await loadSelectedDay();
     const requestedRoom = useUrl ? initialUrlState.room : activeRoomId;
     if (requestedRoom && roomById.has(requestedRoom)) await openRoom(requestedRoom, null, {fromUrl: true});
@@ -1719,6 +1841,7 @@ async function initialize() {
     updateUrl();
   } catch (error) {
     catalog = null; loading = false; hadError = true;
+    analytics.track('client_error', {stage: 'catalog_load', message: error?.message || String(error)});
     els.syncLabel.textContent = '数据未加载';
     els.resultsSection.setAttribute('aria-busy', 'false');
     setResultsTitle('暂时无法查询', {tail: false}); els.resultCount.textContent = '';
@@ -1730,7 +1853,10 @@ async function initialize() {
 
 els.queryForm.addEventListener('submit', event => {
   event.preventDefault();
+  flushPendingSearchTrack();
+  setPendingQueryTrigger('form_submit');
   renderResults();
+  analytics.track('ui_action', {action: 'form_submit', view: viewMode, layout: resultsView, count: matches.length});
   els.resultsSection.scrollIntoView({behavior: reducedMotionMedia.matches ? 'auto' : 'smooth', block: 'start'});
 });
 els.viewTime.addEventListener('click', () => setView('time'));
@@ -1743,22 +1869,26 @@ for (const [button, other] of [[els.viewTime, els.viewRoom], [els.viewRoom, els.
   button.addEventListener('keydown', event => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    setView(other === els.viewTime ? 'time' : 'room');
+    setView(other === els.viewTime ? 'time' : 'room', {source: 'keyboard'});
     other.focus();
   });
 }
 els.themeSwitcher.addEventListener('click', event => {
   const button = event.target.closest('button[data-theme]');
   if (!button) return;
-  applyTheme(button.dataset.theme);
-  analytics.track('theme_change', {theme: button.dataset.theme});
+  const theme = button.dataset.theme;
+  const resolved = applyTheme(theme);
+  analytics.track('theme_change', {theme, resolved, source: 'click'});
 });
 els.themeSwitcher.addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
   const current = themeOptionEls.indexOf(document.activeElement);
   const next = event.key === 'Home' ? 0 : event.key === 'End' ? themeOptionEls.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + themeOptionEls.length) % themeOptionEls.length;
-  applyTheme(themeOptionEls[next].dataset.theme); themeOptionEls[next].focus();
+  const theme = themeOptionEls[next].dataset.theme;
+  const resolved = applyTheme(theme);
+  themeOptionEls[next].focus();
+  analytics.track('theme_change', {theme, resolved, source: 'keyboard'});
 });
 const systemThemeChanged = () => { if (themePreference === 'system') applyTheme('system', {persist: false}); };
 if (themeMedia.addEventListener) themeMedia.addEventListener('change', systemThemeChanged); else themeMedia.addListener(systemThemeChanged);
@@ -1772,13 +1902,39 @@ function openNativeDatePicker(event) {
 }
 controls.date.addEventListener('click', openNativeDatePicker);
 controls.date.addEventListener('keydown', openNativeDatePicker);
-controls.date.addEventListener('change', loadSelectedDay);
-controls.campus.addEventListener('change', () => { updateBuildings(); saveCampus(); currentFloor = ''; renderFloorTabs(); renderPeriodPicker(); renderResults(); });
-controls.building.addEventListener('change', () => { currentFloor = ''; renderFloorTabs(); renderPeriodPicker(); renderResults(); });
+function stepToDate(targetDate, direction) {
+  controls.date.value = targetDate;
+  analytics.track('ui_action', {action: 'date_step', target: direction, detail: targetDate, view: viewMode, layout: resultsView});
+  setPendingQueryTrigger('date_step');
+  loadSelectedDay();
+}
+controls.date.addEventListener('change', () => {
+  analytics.track('ui_action', {action: 'date_pick', detail: controls.date.value, view: viewMode, layout: resultsView});
+  setPendingQueryTrigger('date_pick');
+  loadSelectedDay();
+});
+controls.campus.addEventListener('change', () => {
+  updateBuildings(); saveCampus(); currentFloor = '';
+  setPendingQueryTrigger('campus');
+  renderFloorTabs(); renderPeriodPicker(); renderResults();
+});
+controls.building.addEventListener('change', () => {
+  currentFloor = '';
+  setPendingQueryTrigger('building');
+  renderFloorTabs(); renderPeriodPicker(); renderResults();
+});
 els.floorTabs.addEventListener('click', event => {
   const button = event.target.closest('button[data-floor]');
   if (!button) return;
   currentFloor = button.dataset.floor;
+  analytics.track('ui_action', {
+    action: 'floor_tab',
+    detail: button.textContent.trim(),
+    value: currentFloor || 'all',
+    view: viewMode,
+    layout: resultsView
+  });
+  setPendingQueryTrigger('floor_tab');
   renderFloorTabs();
   renderPeriodPicker();
   renderResults({instant: true});
@@ -1791,37 +1947,60 @@ els.periodPicker.addEventListener('click', event => {
 els.periodPresets.addEventListener('click', event => {
   const button = event.target.closest('button[data-periods]'); if (!button) return;
   selectedPeriods = sanitizePeriods(button.dataset.periods ? button.dataset.periods.split(',').map(Number) : []);
+  const clearing = !button.dataset.periods;
+  analytics.track('ui_action', {
+    action: clearing ? 'period_clear' : 'period_preset',
+    detail: button.textContent.trim(),
+    value: button.dataset.periods || '',
+    view: viewMode,
+    layout: resultsView,
+    count: selectedPeriods.size
+  });
+  setPendingQueryTrigger(clearing ? 'period_clear' : 'period_preset');
   renderPeriodPicker(); renderResults({instant: true});
 });
-for (const control of [controls.capacity, controls.type]) control.addEventListener('change', () => { renderPeriodPicker(); renderResults({instant: true}); });
-controls.search.addEventListener('input', () => { renderPeriodPicker(); renderResults({instant: true}); });
-els.previousDay.onclick = () => { controls.date.value = moveDate(controls.date.value, -1); loadSelectedDay(); };
-els.nextDay.onclick = () => { controls.date.value = moveDate(controls.date.value, 1); loadSelectedDay(); };
-els.today.onclick = () => { controls.date.value = beijingDate(); loadSelectedDay(); };
+controls.capacity.addEventListener('change', () => { setPendingQueryTrigger('capacity'); renderPeriodPicker(); renderResults({instant: true}); });
+controls.type.addEventListener('change', () => { setPendingQueryTrigger('type'); renderPeriodPicker(); renderResults({instant: true}); });
+controls.search.addEventListener('input', () => { setPendingQueryTrigger('search'); renderPeriodPicker(); renderResults({instant: true}); });
+controls.search.addEventListener('blur', flushPendingSearchTrack);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPendingSearchTrack(); });
+els.previousDay.onclick = () => stepToDate(moveDate(controls.date.value, -1), 'previous');
+els.nextDay.onclick = () => stepToDate(moveDate(controls.date.value, 1), 'next');
+els.today.onclick = () => stepToDate(beijingDate(), 'today');
 els.resetFilters.onclick = resetFilters;
-els.roomGrid.addEventListener('click', event => { const trigger = event.target.closest('button[data-room-id]'); if (trigger) openRoom(trigger.dataset.roomId, trigger); });
+els.roomGrid.addEventListener('click', event => { const trigger = event.target.closest('button[data-room-id]'); if (trigger) openRoom(trigger.dataset.roomId, trigger, {source: 'card'}); });
 els.matrixWrap.addEventListener('click', event => {
   const periodButton = event.target.closest('button[data-matrix-period]');
   if (periodButton) { togglePeriod(Number(periodButton.dataset.matrixPeriod), {fromMatrix: true}); return; }
   const row = event.target.closest('tr[data-matrix-room]');
-  if (row) openRoom(row.dataset.matrixRoom, row.querySelector('button[data-matrix-room]') || row);
+  if (row) openRoom(row.dataset.matrixRoom, row.querySelector('button[data-matrix-room]') || row, {source: 'matrix'});
 });
 els.floorStack.addEventListener('click', event => {
   const roomButton = event.target.closest('button[data-room-id]');
-  if (roomButton) { openRoom(roomButton.dataset.roomId, roomButton); return; }
+  if (roomButton) { openRoom(roomButton.dataset.roomId, roomButton, {source: 'floor_stack'}); return; }
   const floorButton = event.target.closest('button[data-stack-floor]');
   if (floorButton) {
     currentFloor = floorButton.dataset.stackFloor;
+    analytics.track('ui_action', {
+      action: 'floor_slab',
+      detail: currentFloor === 'unknown' ? '未标注' : `${currentFloor}F`,
+      value: currentFloor,
+      view: viewMode,
+      layout: resultsView
+    });
+    setPendingQueryTrigger('floor_slab');
     renderFloorTabs(); renderPeriodPicker(); renderResults({instant: true});
     els.floorStack.querySelector(`.floor-slab-label[data-stack-floor="${CSS.escape(currentFloor)}"]`)?.focus({preventScroll: true});
   }
 });
 els.nowAction.addEventListener('click', async () => {
   if (!nowBlock || !catalog) return;
-  analytics.track('now_period', {periods: nowBlock.periods, block: nowBlock.label, verified: BELL_SCHEDULE.verified});
-  controls.date.value = beijingDate();
+  const targetDate = beijingDate();
+  analytics.track('now_period', {periods: nowBlock.periods, block: nowBlock.label, verified: BELL_SCHEDULE.verified, date: targetDate});
+  controls.date.value = targetDate;
   viewMode = 'time'; resultsView = 'cards';
   selectedPeriods = new Set(nowBlock.periods);
+  setPendingQueryTrigger('now_period');
   updateViewChrome(); renderPeriodPicker(); updateUrl({push: true});
   if (currentDay?.date !== controls.date.value) await loadSelectedDay();
   else renderResults();
@@ -1832,6 +2011,7 @@ els.overviewGrid.addEventListener('click', event => {
   if (!button) return;
   controls.building.value = button.dataset.building;
   currentFloor = '';
+  setPendingQueryTrigger('building_card');
   renderFloorTabs();
   renderPeriodPicker();
   renderResults();
@@ -1841,6 +2021,14 @@ els.dialogBody.addEventListener('click', event => {
   if (!button) return;
   const date = button.dataset.weekDate;
   if (!dateInTerm(date, catalog.term)) return;
+  analytics.track('ui_action', {
+    action: 'week_date_jump',
+    detail: date,
+    target: activeRoomId ? (roomById.get(activeRoomId)?.name || '') : '',
+    view: viewMode,
+    layout: resultsView
+  });
+  setPendingQueryTrigger('week_date_jump');
   controls.date.value = date;
   els.roomDialog.close();
   loadSelectedDay();
@@ -1877,6 +2065,7 @@ els.authorTrigger.onclick = () => {
   authorTrigger = document.activeElement;
   clearTimeout(authorCopyTimer);
   els.authorCopyStatus.textContent = '';
+  analytics.track('ui_action', {action: 'author_open', view: viewMode});
   els.authorDialog.showModal();
   document.body.style.overflow = 'hidden';
   els.closeAuthorDialog.focus();
@@ -1884,16 +2073,23 @@ els.authorTrigger.onclick = () => {
 els.copyQq.onclick = async () => {
   try {
     await navigator.clipboard.writeText('2675943788');
+    analytics.track('ui_action', {action: 'copy_qq', detail: 'success'});
     els.authorCopyStatus.textContent = '已复制到剪贴板';
     els.copyQq.dataset.copied = 'true';
     clearTimeout(authorCopyTimer);
     authorCopyTimer = setTimeout(() => { els.authorCopyStatus.textContent = ''; delete els.copyQq.dataset.copied; }, 2400);
   } catch {
+    analytics.track('ui_action', {action: 'copy_qq', detail: 'failed'});
     els.authorCopyStatus.textContent = '复制失败，请重试';
   }
 };
 els.closeAuthorDialog.onclick = () => authorCloser.close();
 els.authorDialog.addEventListener('click', event => {
+  const contactLink = event.target.closest('.author-link[href]');
+  if (contactLink) {
+    analytics.track('ui_action', {action: 'contact_click', detail: contactLink.getAttribute('aria-label') || contactLink.title || 'link'});
+    return;
+  }
   if (event.target !== els.authorDialog) return;
   const rect = els.authorDialog.getBoundingClientRect();
   if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) authorCloser.close();
@@ -1902,21 +2098,34 @@ els.authorDialog.addEventListener('cancel', event => { event.preventDefault(); a
 els.authorDialog.addEventListener('close', () => { authorCloser.cancel(); clearTimeout(authorCopyTimer); els.authorCopyStatus.textContent = ''; delete els.copyQq.dataset.copied; document.body.style.overflow = ''; authorTrigger?.focus(); });
 
 const bellCloser = createDialogCloser(els.bellDialog, {fallbackMs: 190});
+let bellCloseMethod = '';
+function closeBell(method) {
+  bellCloseMethod = method;
+  bellCloser.close();
+}
 els.bellTrigger.onclick = () => {
   bellCloser.cancel();
+  bellCloseMethod = '';
   bellTrigger = document.activeElement;
+  analytics.track('bell_dialog', {action: 'open', view: viewMode});
   els.bellDialog.showModal();
   document.body.style.overflow = 'hidden';
   els.closeBellDialog.focus();
 };
-els.closeBellDialog.onclick = () => bellCloser.close();
+els.closeBellDialog.onclick = () => closeBell('button');
 els.bellDialog.addEventListener('click', event => {
   if (event.target !== els.bellDialog) return;
   const rect = els.bellDialog.getBoundingClientRect();
-  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) bellCloser.close();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeBell('backdrop');
 });
-els.bellDialog.addEventListener('cancel', event => { event.preventDefault(); bellCloser.close(); });
-els.bellDialog.addEventListener('close', () => { bellCloser.cancel(); document.body.style.overflow = ''; bellTrigger?.focus(); });
+els.bellDialog.addEventListener('cancel', event => { event.preventDefault(); closeBell('escape'); });
+els.bellDialog.addEventListener('close', () => {
+  bellCloser.cancel();
+  analytics.track('bell_dialog', {action: 'close', view: viewMode, closeMethod: bellCloseMethod || 'other'});
+  bellCloseMethod = '';
+  document.body.style.overflow = '';
+  bellTrigger?.focus();
+});
 
 let scrollUpdatePending = false;
 let cachedViewportHeight = window.innerHeight;
@@ -1945,11 +2154,16 @@ window.addEventListener('scroll', () => {
   requestAnimationFrame(() => { updateBackToTop(); releaseLoadMoreAfterNote(); });
 }, {passive: true});
 const scrollToTop = () => window.scrollTo({top: 0, behavior: reducedMotionMedia.matches ? 'auto' : 'smooth'});
-els.backToTop.addEventListener('click', scrollToTop);
-els.footerTop.addEventListener('click', scrollToTop);
+function handleBackToTop(target) {
+  scrollToTop();
+  analytics.track('ui_action', {action: 'back_to_top', target, view: viewMode});
+}
+els.backToTop.addEventListener('click', () => handleBackToTop('floating'));
+els.footerTop.addEventListener('click', () => handleBackToTop('footer'));
 window.addEventListener('popstate', () => {
   if (!catalog) return;
   applyUrlState(parseUrlState()).catch(error => {
+    analytics.track('client_error', {stage: 'url_restore', message: error?.message || String(error)});
     showState('error', '页面状态恢复失败', error.message, '重新加载数据', () => initialize());
   });
 });

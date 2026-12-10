@@ -24,13 +24,39 @@ await mkdir('artifacts',{recursive:true});
 
 const summary={
   generatedAt:'2026-09-21T14:10:00.000Z',
-  metrics:{visits:128,sessions:54,queries:96,details:31},
-  daily:['15','16','17','18','19','20','21'].map((day,index)=>({date:`2026-09-${day}`,visits:12+index,queries:8+index})),
-  popular:{campuses:[{label:'河西',count:48}],buildings:[{label:'主楼',count:32}],periods:[{label:'第 1 节',count:40}],rooms:[{label:'A101',count:12}]},
-  recent:[{
-    id:'query-1',timestamp:'2026-09-21T13:40:00.000Z',type:'query',sessionId:'session-query',path:'/',
-    data:{date:'2026-09-18',campus:'河西',building:'主楼',periods:[1,2],resultCount:12}
-  }]
+  metrics:{visits:128,sessions:54,queries:96,details:31,interactions:42},
+  daily:['15','16','17','18','19','20','21'].map((day,index)=>({date:`2026-09-${day}`,visits:12+index,queries:8+index,interactions:3+index})),
+  popular:{
+    campuses:[{label:'河西',count:48}],
+    buildings:[{label:'主楼',count:32}],
+    periods:[{label:'第 1 节',count:40}],
+    rooms:[{label:'A101',count:12}],
+    layouts:[{label:'找空教室 · 日程表',count:18},{label:'找空教室 · 卡片',count:14}],
+    actions:[{label:'切换日程表视图',count:16},{label:'查看作息时间',count:9},{label:'周表跳看当日',count:5}],
+    filters:[{label:'搜索：A101',count:11},{label:'容量：≥ 60 人',count:7}]
+  },
+  recent:[
+    {
+      id:'query-1',timestamp:'2026-09-21T13:40:00.000Z',type:'query',sessionId:'session-query',path:'/',
+      data:{date:'2026-09-18',campus:'河西',building:'主楼',floor:'2F',minCapacity:60,type:'多媒体',periods:[1,2],search:'A101',resultCount:12,resultKind:'rooms',view:'time',layout:'matrix',trigger:'search'}
+    },
+    {
+      id:'view-1',timestamp:'2026-09-21T13:39:00.000Z',type:'results_view',sessionId:'session-query',path:'/',
+      data:{layout:'matrix',from:'cards',view:'time',building:'主楼',resultCount:24}
+    },
+    {
+      id:'bell-1',timestamp:'2026-09-21T13:38:00.000Z',type:'bell_dialog',sessionId:'session-query',path:'/',
+      data:{action:'open',view:'time'}
+    },
+    {
+      id:'act-1',timestamp:'2026-09-21T13:37:00.000Z',type:'ui_action',sessionId:'session-query',path:'/',
+      data:{action:'week_date_jump',detail:'2026-09-19',target:'A101',view:'time',layout:'matrix'}
+    },
+    {
+      id:'err-1',timestamp:'2026-09-21T13:36:00.000Z',type:'client_error',sessionId:'session-query',path:'/',
+      data:{stage:'week_fallback',message:'timeout',date:'2026-09-18',fallbackOk:true}
+    }
+  ]
 };
 
 async function verify(viewport,name){
@@ -43,7 +69,16 @@ async function verify(viewport,name){
   await page.locator('#dashboard:not([hidden])').waitFor();
   assert.equal(await page.locator('#collection-status').textContent(),'已完成');
   assert.equal(await page.locator('#collection-trigger').isVisible(),true);
-  assert.match(await page.locator('#recent-events .event-detail').textContent(),/查询日期 2026-09-18/);
+  assert.equal(await page.locator('#interaction-total').textContent(),'42 次交互');
+  assert.match(await page.locator('#popular-layouts').textContent(),/找空教室 · 日程表/);
+  assert.match(await page.locator('#popular-actions').textContent(),/切换日程表视图/);
+  assert.match(await page.locator('#popular-filters').textContent(),/搜索：A101/);
+  assert.match(await page.locator('#recent-events .event-detail').first().textContent(),/查询日期 2026-09-18/);
+  assert.match(await page.locator('#recent-events .event-detail').first().textContent(),/搜索 “A101”/);
+  assert.match(await page.locator('#recent-events').textContent(),/切换视图/);
+  assert.match(await page.locator('#recent-events').textContent(),/查看作息表/);
+  assert.match(await page.locator('#recent-events').textContent(),/周表跳转/);
+  assert.match(await page.locator('#recent-events').textContent(),/回退成功/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.screenshot({path:`artifacts/${name}`,fullPage:true});
   await context.close();
