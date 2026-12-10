@@ -1,4 +1,4 @@
-PRAGMA foreign_keys = OFF;
+PRAGMA defer_foreign_keys = ON;
 
 CREATE TABLE analytics_events_v2 (
   id TEXT PRIMARY KEY NOT NULL,
@@ -32,4 +32,4 @@ CREATE INDEX IF NOT EXISTS analytics_events_type_idx ON analytics_events(event_t
 CREATE INDEX IF NOT EXISTS analytics_events_session_idx ON analytics_events(session_id, created_at);
 CREATE INDEX IF NOT EXISTS analytics_query_periods_period_idx ON analytics_query_periods(period);
 
-PRAGMA foreign_keys = ON;
+PRAGMA defer_foreign_keys = OFF;
