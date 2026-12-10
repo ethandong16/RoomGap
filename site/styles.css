@@ -130,7 +130,7 @@ html.is-scrolled .site-header { border-color: var(--line); box-shadow: 0 8px 24p
 .theme-option:active { transform: scale(.96); }
 .theme-option[aria-checked="true"] { color: var(--pine); background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 2px 8px rgb(0 0 0 / 6%); animation: softPop .28s var(--ease-spring); }
 .theme-option svg { width: 14px; height: 14px; }
-.about-link { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; gap: 7px; border-radius: 12px; color: var(--muted); font-size: 12px; transition: color .18s ease, background-color .18s ease, transform .2s var(--ease-spring); touch-action: manipulation; }
+.about-link { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; gap: 7px; padding: 0; border: 0; border-radius: 12px; color: var(--muted); background: transparent; font: inherit; font-size: 12px; transition: color .18s ease, background-color .18s ease, transform .2s var(--ease-spring); touch-action: manipulation; }
 @media (hover: hover) and (pointer: fine) {
   .about-link:hover { color: var(--pine); background: var(--pine-soft); }
 }
@@ -824,14 +824,15 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(6px); }
 .matrix-cell.chosen { outline: 1px solid color-mix(in srgb, var(--pine) 34%, transparent); outline-offset: -1px; }
 .matrix tbody tr:last-child th, .matrix tbody tr:last-child td { border-bottom: 0; }
 
-.bell-schedule { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); }
-.bell-schedule summary { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 11px; font-weight: 650; cursor: pointer; }
-.bell-schedule-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.bell-dialog { width: min(560px, calc(100% - 24px)); }
+.bell-dialog-body { padding: 18px 20px 22px; }
+.bell-schedule-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .bell-group { min-width: 0; }
-.bell-group-head { display: flex; justify-content: space-between; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); color: var(--ink-soft); font-size: 9px; }
-.bell-group-head span { color: var(--muted); font-family: var(--font-mono); font-size: 9px; }
-.bell-row { display: flex; justify-content: space-between; gap: 6px; padding: 3px 0; color: var(--muted); font-size: 9px; }
+.bell-group-head { display: flex; justify-content: space-between; gap: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--line); color: var(--ink-soft); font-size: 10px; }
+.bell-group-head span { color: var(--muted); font-family: var(--font-mono); font-size: 10px; }
+.bell-row { display: flex; justify-content: space-between; gap: 6px; padding: 4px 0; color: var(--muted); font-size: 11px; }
 .bell-row span:last-child { font-family: var(--font-mono); white-space: nowrap; }
+.bell-source { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.65; }
 
 @media (max-width: 640px) {
   .now-strip { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "dot label" "dot action"; row-gap: 6px; align-items: start; }
@@ -852,7 +853,7 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(6px); }
   .bell-schedule-list { grid-template-columns: 1fr; gap: 10px; }
 }
 @supports (corner-shape: superellipse(2.5)) {
-  .now-strip, .now-action, .results-view-switch, .results-view-switch button, .floor-slab, .floor-slab-label, .floor-room, .matrix-wrap, .matrix-period, .bell-schedule { corner-shape: superellipse(2.5); }
+  .now-strip, .now-action, .results-view-switch, .results-view-switch button, .floor-slab, .floor-slab-label, .floor-room, .matrix-wrap, .matrix-period { corner-shape: superellipse(2.5); }
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -863,7 +864,6 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(6px); }
   .now-action,
   .text-button,
   .author-trigger,
-  .bell-schedule summary,
   .state-panel button,
   .matrix-period,
   .matrix-room,

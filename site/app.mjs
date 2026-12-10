@@ -41,6 +41,7 @@ let roomById = new Map(), roomIndexById = new Map(), buildingLabels = new Map();
 let detailTrigger;
 let detailRoomId = null;
 let authorTrigger;
+let bellTrigger;
 let dialogToken = 0;
 let lastTrackedQuery = '';
 let activeRoomId = null;
@@ -48,6 +49,8 @@ let applyingUrl = false;
 let nowBlock = null;
 let roomClosing = false;
 let weekBandObserver = null;
+let noteJumpHeld = false;
+let noteJumpSeen = false;
 const initialUrlState = parseUrlState();
 
 const analytics = (() => {
@@ -292,7 +295,7 @@ function renderTypeOptions() {
 }
 
 function renderBellSchedule() {
-  $('bell-schedule').title = BELL_SCHEDULE.source;
+  $('bell-source').textContent = BELL_SCHEDULE.source;
   $('bell-schedule-list').innerHTML = PERIOD_GROUPS.map(group => {
     const blocks = BELL_SCHEDULE.blocks.filter(block => block.periods.some(period => group.periods.includes(period)));
     return `<div class="bell-group">
@@ -571,14 +574,35 @@ function paintCards(append = false) {
   $('load-more').hidden = false;
   const remaining=Math.max(0,matches.length-visibleCount);
   $('load-more').textContent = remaining ? `继续下滑加载 · 还有 ${remaining} 间` : `已显示全部 ${matches.length} 间教室`;
-  if(remaining)moreObserver.observe($('load-more'));
+  if(remaining&&!noteJumpHeld)moreObserver.observe($('load-more'));
 }
 function appendMoreRooms() {
-  if(loading||hadError||!currentDay||resultsView!=='cards'||visibleCount>=matches.length||$('load-more').hidden)return;
+  if(noteJumpHeld||loading||hadError||!currentDay||resultsView!=='cards'||visibleCount>=matches.length||$('load-more').hidden)return;
   visibleCount+=24;
   paintCards(true);
   announce(`已显示 ${Math.min(visibleCount,matches.length)} 间教室，共 ${matches.length} 间`);
 }
+function holdLoadMoreForNote() {
+  noteJumpHeld=true;
+  noteJumpSeen=false;
+  moreObserver.disconnect();
+}
+function releaseLoadMoreAfterNote() {
+  if(!noteJumpHeld)return;
+  const note=$('data-note');
+  const rect=note.getBoundingClientRect();
+  if(rect.top<=window.innerHeight&&rect.bottom>=0)noteJumpSeen=true;
+  if(!noteJumpSeen||rect.top<=window.innerHeight)return;
+  noteJumpHeld=false;
+  noteJumpSeen=false;
+  if(!loading&&!hadError&&resultsView==='cards'&&visibleCount<matches.length&&!$('load-more').hidden){
+    moreObserver.observe($('load-more'));
+  }
+}
+$('data-note-link').addEventListener('click',event=>{
+  if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  holdLoadMoreForNote();
+});
 function paintBuildings(groups) {
   const searching = Boolean(controls.search.value.trim());
   $('overview-grid').innerHTML = groups.map((group,index) => {
@@ -1348,6 +1372,56 @@ authorDialog.addEventListener('click',event=>{
 });
 authorDialog.addEventListener('cancel',event=>{event.preventDefault();closeAuthorDialog();});
 authorDialog.addEventListener('close',()=>{cancelAuthorCloseAnimation();clearTimeout(authorCopyTimer);$('author-copy-status').textContent='';delete $('copy-qq').dataset.copied;document.body.style.overflow='';authorTrigger?.focus();});
+const bellDialog=$('bell-dialog');
+let bellCloseTimer = null;
+let bellCloseEnd = null;
+function cancelBellCloseAnimation() {
+  if (bellCloseEnd) {
+    bellDialog.removeEventListener('animationend', bellCloseEnd);
+    bellCloseEnd = null;
+  }
+  clearTimeout(bellCloseTimer);
+  bellCloseTimer = null;
+  bellDialog.classList.remove('is-closing');
+}
+function closeBellDialog() {
+  if (!bellDialog.open || bellDialog.classList.contains('is-closing')) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    bellDialog.close();
+    return;
+  }
+  bellDialog.classList.add('is-closing');
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (bellCloseEnd) {
+      bellDialog.removeEventListener('animationend', bellCloseEnd);
+      bellCloseEnd = null;
+    }
+    clearTimeout(bellCloseTimer);
+    bellCloseTimer = null;
+    if (bellDialog.open) bellDialog.close();
+  };
+  bellCloseEnd = event => { if (event.target === bellDialog) finish(); };
+  bellDialog.addEventListener('animationend', bellCloseEnd);
+  bellCloseTimer = setTimeout(finish, 240);
+}
+$('bell-trigger').onclick=()=>{
+  cancelBellCloseAnimation();
+  bellTrigger=document.activeElement;
+  bellDialog.showModal();
+  document.body.style.overflow='hidden';
+  $('close-bell-dialog').focus();
+};
+$('close-bell-dialog').onclick=()=>closeBellDialog();
+bellDialog.addEventListener('click',event=>{
+  if(event.target!==bellDialog)return;
+  const rect=bellDialog.getBoundingClientRect();
+  if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeBellDialog();
+});
+bellDialog.addEventListener('cancel',event=>{event.preventDefault();closeBellDialog();});
+bellDialog.addEventListener('close',()=>{cancelBellCloseAnimation();document.body.style.overflow='';bellTrigger?.focus();});
 const backToTop=$('back-to-top');
 let scrollUpdatePending=false;
 function updateBackToTop() {
@@ -1361,7 +1435,7 @@ function updateBackToTop() {
 window.addEventListener('scroll',()=>{
   if(scrollUpdatePending)return;
   scrollUpdatePending=true;
-  requestAnimationFrame(updateBackToTop);
+  requestAnimationFrame(()=>{updateBackToTop();releaseLoadMoreAfterNote();});
 },{passive:true});
 const scrollToTop=()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 backToTop.addEventListener('click',scrollToTop);

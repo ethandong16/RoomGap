@@ -196,13 +196,29 @@ try{
    assert.equal(await dialog.isVisible(),false);
    assert.equal(await trigger.evaluate(element=>element===document.activeElement),true);
  });
+ await check('bell schedule opens from the header and restores focus',async()=>{
+   assert.equal(await page.locator('#data-note #bell-schedule').count(),0);
+   const trigger=page.locator('#bell-trigger');
+   await trigger.click();
+   const dialog=page.locator('#bell-dialog');
+   assert.equal(await dialog.isVisible(),true);
+   assert.equal(await dialog.locator('.bell-group').count(),3);
+   assert.equal(await dialog.locator('.bell-row').count(),7);
+   assert.match(await dialog.innerText(),/08:20–10:00/);
+   assert.match(await dialog.locator('#bell-source').textContent(),/第9节为非教学空档/);
+   await page.screenshot({path:'artifacts/desktop-bell.png'});
+   await page.keyboard.press('Escape');
+   await dialog.waitFor({state:'hidden'});
+   await page.waitForFunction(()=>document.activeElement?.id==='bell-trigger');
+   assert.equal(await trigger.evaluate(element=>element===document.activeElement),true);
+ });
  await check('bottom helper copy uses consistent typography and spacing',async()=>{
    const typography=await page.locator('#data-note .data-note-body > p, #author-trigger, .footer-disclaimer').evaluateAll(elements=>elements.map(element=>{
      const style=getComputedStyle(element);return {fontSize:style.fontSize,lineHeight:style.lineHeight};
    }));
    assert.equal(new Set(typography.map(style=>style.fontSize)).size,1);
    assert.equal(new Set(typography.map(style=>style.lineHeight)).size,1);
-   assert.deepEqual(await page.locator('#data-note .data-note-body > p + p').evaluateAll(elements=>elements.map(element=>getComputedStyle(element).marginTop)),['4px','4px']);
+   assert.deepEqual(await page.locator('#data-note .data-note-body > p + p').evaluateAll(elements=>elements.map(element=>getComputedStyle(element).marginTop)),['4px','4px','4px']);
  });
  await check('known 10-room query and combined filters',async()=>{
    await setPeriods(page,[1,2,3,4]);await ready(page);await date(page,'2026-09-08');await page.locator('#campus').selectOption('04');await count(page,10);
@@ -355,6 +371,21 @@ try{
    await p.setViewportSize({width:320,height:900});await p.evaluate(()=>scrollTo(0,0));
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await p.screenshot({path:'artifacts/mobile-320.png'});await c.close();
+ });
+ await check('data note link lands on the note while cards load lazily',async()=>{
+   const c=await context({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),p=await c.newPage();
+   await p.goto(base);await settled(p);await setPeriods(p,[1,2]);await ready(p);
+   const before=await p.locator('.room-card').count();
+   await p.locator('#data-note-link').click();
+   await p.waitForFunction(()=>{
+     const rect=document.querySelector('#data-note').getBoundingClientRect();
+     return rect.top>=0&&rect.bottom<=innerHeight;
+   });
+   assert.equal(await p.locator('.room-card').count(),before);
+   await p.evaluate(()=>scrollBy(0,-1200));
+   await p.locator('#load-more').scrollIntoViewIfNeeded();
+   await p.waitForFunction(count=>document.querySelectorAll('.room-card').length>count,before);
+   await c.close();
  });
  await check('out-of-term default is explicit',async()=>{
    const c=await context(),p=await c.newPage();await p.clock.setFixedTime(new Date('2027-02-01T04:00:00Z'));

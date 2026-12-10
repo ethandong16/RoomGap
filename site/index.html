@@ -39,7 +39,8 @@
           <button type="button" class="theme-option" data-theme="light" role="radio" aria-checked="false" aria-label="浅色模式" title="浅色模式"><svg aria-hidden="true"><use href="./icons.svg#sun"/></svg></button>
           <button type="button" class="theme-option" data-theme="dark" role="radio" aria-checked="false" aria-label="深色模式" title="深色模式"><svg aria-hidden="true"><use href="./icons.svg#moon"/></svg></button>
         </div>
-        <a class="about-link" href="#data-note"><svg aria-hidden="true"><use href="./icons.svg#info"/></svg><span>数据说明</span></a>
+        <button id="bell-trigger" class="about-link bell-trigger" type="button" aria-haspopup="dialog" aria-label="作息时间"><svg aria-hidden="true"><use href="./icons.svg#clock"/></svg><span>作息时间</span></button>
+        <a id="data-note-link" class="about-link" href="#data-note"><svg aria-hidden="true"><use href="./icons.svg#info"/></svg><span>数据说明</span></a>
       </div>
     </div>
   </header>
@@ -204,10 +205,6 @@
         <p>排课空闲不保证实际开放，临时调整以学校安排为准；第9节不是教学课程，作为空档可查询，有记录占用时仍按占用显示。</p>
         <p class="data-meta" id="data-meta">正在读取数据更新时间</p>
         <p class="data-scope">共 <strong id="candidate-count">—</strong> 间候选教室，覆盖 <strong id="campus-count">—</strong> 个校区、20 个教学周。收录普通教室及类型未明教室；已排除虚拟、体育及专用资源，容量为座位总数，不代表剩余座位。</p>
-        <details id="bell-schedule" class="bell-schedule" open>
-          <summary>作息时间</summary>
-          <div id="bell-schedule-list" class="bell-schedule-list"></div>
-        </details>
         <p class="analytics-note">楼层由房号前缀推断，无法确认的归入“未标注”。仅记录匿名访问、查询和教室详情事件，不收集账号、姓名或联系方式。</p>
       </div>
     </aside>
@@ -221,6 +218,10 @@
 
   <button id="back-to-top" class="back-to-top" type="button" aria-label="返回顶部" title="返回顶部" aria-hidden="true" tabindex="-1"><svg aria-hidden="true"><use href="./icons.svg#chevron-up"/></svg></button>
 
+  <dialog id="bell-dialog" class="bell-dialog" aria-labelledby="bell-dialog-title">
+    <div class="dialog-head"><div><p class="dialog-eyebrow">学校作息</p><h2 id="bell-dialog-title">上课与课间</h2></div><button id="close-bell-dialog" type="button" class="icon-button" aria-label="关闭作息时间"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
+    <div class="bell-dialog-body"><div id="bell-schedule-list" class="bell-schedule-list"></div><p id="bell-source" class="bell-source"></p></div>
+  </dialog>
   <dialog id="room-dialog" aria-labelledby="dialog-title">
     <div class="dialog-head"><div><p class="dialog-eyebrow">教室本周安排</p><h2 id="dialog-title"></h2></div><button id="close-dialog" type="button" class="icon-button" aria-label="关闭教室详情"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
     <div id="dialog-body"></div>
