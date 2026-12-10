@@ -74,7 +74,7 @@ try{
  await page.screenshot({path:'artifacts/desktop.png'});
  });
  await check('only the newly selected period animates',async()=>{
-   const animations=selector=>page.locator(selector).evaluate(el=>el.getAnimations().map(animation=>animation.animationName));
+   const animations=selector=>page.locator(selector).evaluate(el=>el.getAnimations().map(animation=>animation.animationName).filter(Boolean));
    await page.locator('.period-option[data-period="1"]').click();
    await page.waitForTimeout(380);
    assert.deepEqual(await animations('.period-option[data-period="1"]'),[]);

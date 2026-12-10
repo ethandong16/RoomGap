@@ -27,24 +27,61 @@ export const PERIOD_GROUPS = [
   {label: '晚上', periods: [10, 11, 12, 13]}
 ];
 
+const CLOCK_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+const scheduleMinuteCache = new WeakMap();
+
 export function minutesOf(time) {
   const [hour, minute] = String(time).split(':').map(Number);
   return hour * 60 + minute;
 }
 
+function blockMinutes(schedule) {
+  let cached = scheduleMinuteCache.get(schedule);
+  if (!cached || cached.blocks !== schedule.blocks) {
+    cached = {
+      blocks: schedule.blocks,
+      ranges: schedule.blocks.map(block => [minutesOf(block.start), minutesOf(block.end)])
+    };
+    scheduleMinuteCache.set(schedule, cached);
+  }
+  return cached.ranges;
+}
+
 export function beijingClock(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  }).formatToParts(now);
-  const hour = Number(parts.find(part => part.type === 'hour')?.value || 0);
-  const minute = Number(parts.find(part => part.type === 'minute')?.value || 0);
-  return {hour, minute, minutes: hour * 60 + minute, time: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`};
+  const parts = CLOCK_FORMATTER.formatToParts(now);
+  let hour = 0, minute = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (part.type === 'hour') hour = Number(part.value);
+    else if (part.type === 'minute') minute = Number(part.value);
+  }
+  return {
+    hour,
+    minute,
+    minutes: hour * 60 + minute,
+    time: `${hour < 10 ? '0' : ''}${hour}:${minute < 10 ? '0' : ''}${minute}`
+  };
 }
 
 export function periodAt(now = new Date(), schedule = BELL_SCHEDULE) {
   const clock = beijingClock(now);
-  const current = schedule.blocks.find(block => clock.minutes >= minutesOf(block.start) && clock.minutes < minutesOf(block.end)) || null;
-  const next = schedule.blocks.find(block => clock.minutes < minutesOf(block.start)) || null;
+  const ranges = blockMinutes(schedule);
+  let current = null, next = null;
+  for (let i = 0; i < schedule.blocks.length; i++) {
+    const [startMin, endMin] = ranges[i];
+    if (clock.minutes >= startMin && clock.minutes < endMin) {
+      current = schedule.blocks[i];
+      break;
+    }
+  }
+  for (let i = 0; i < schedule.blocks.length; i++) {
+    if (clock.minutes < ranges[i][0]) {
+      next = schedule.blocks[i];
+      break;
+    }
+  }
   return {clock, current, next};
 }
 
@@ -53,6 +90,13 @@ export function formatPeriod(block) {
 }
 
 export function groupRange(periods, schedule = BELL_SCHEDULE) {
-  const blocks = schedule.blocks.filter(block => block.periods.some(period => periods.includes(period)));
-  return blocks.length ? `${blocks[0].start}–${blocks[blocks.length - 1].end}` : '';
+  const periodSet = new Set(periods);
+  let first = null, last = null;
+  for (const block of schedule.blocks) {
+    if (block.periods.some(period => periodSet.has(period))) {
+      if (!first) first = block;
+      last = block;
+    }
+  }
+  return first ? `${first.start}–${last.end}` : '';
 }

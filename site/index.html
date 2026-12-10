@@ -18,29 +18,65 @@
       document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#0f0f10':'#f5f2ea';
     })();
   </script>
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23195d4a'/%3E%3Cpath d='M11 30V10h16v20M8 30h24M15 30V13l9 3v14' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='21' cy='23' r='1' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="preload" as="font" type="font/ttf" crossorigin href="./fonts/InstrumentSerif-Regular.ttf">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="modulepreload" href="./data.mjs">
+  <link rel="modulepreload" href="./query.mjs">
+  <link rel="modulepreload" href="./bell-schedule.mjs">
+  <link rel="modulepreload" href="./semester-model.mjs">
+  <script>window.__rgDataset=fetch('./dataset.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);</script>
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <symbol id="ic-door" viewBox="0 0 24 24"><path d="M6 21V3h12v18M3 21h18M9 21V6l6 2v13"/><path d="M13 14h.01"/></symbol>
+    <symbol id="ic-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2"/></symbol>
+    <symbol id="ic-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></symbol>
+    <symbol id="ic-chevron-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="ic-chevron-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="ic-chevron-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+    <symbol id="ic-chevron-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
+    <symbol id="ic-spark" viewBox="0 0 24 24"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8M8.4 15.6l-2.8 2.8"/></symbol>
+    <symbol id="ic-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 22h8m-4-4v4"/></symbol>
+    <symbol id="ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></symbol>
+    <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="ic-arrow-up-right" viewBox="0 0 24 24"><path d="m6 18 12-12M6 6h12v12"/></symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="ic-reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+    <symbol id="ic-sort" viewBox="0 0 24 24"><path d="M5 4v16m-3-3 3 3 3-3M11 5h10m-10 6h7m-7 6h4"/></symbol>
+    <symbol id="ic-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/></symbol>
+    <symbol id="ic-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2m1-16a3 3 0 0 1 0 6m3 10v-2a6 6 0 0 0-2-4"/></symbol>
+    <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="ic-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="ic-empty" viewBox="0 0 24 24"><path d="M4 8h16v12H4zM2 8l4-5h12l4 5M9 12h6"/></symbol>
+    <!-- Contact icons from Tabler Icons (MIT License, Copyright 2020-2026 Paweł Kuna) -->
+    <symbol id="ic-contact-github" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5"/></symbol>
+    <symbol id="ic-contact-x" viewBox="0 0 24 24"><path d="M4 4l11.733 16h4.267l-11.733 -16l-4.267 0"/><path d="M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772"/></symbol>
+    <symbol id="ic-contact-mail" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"/><path d="M3 7l9 6l9 -6"/></symbol>
+    <symbol id="ic-contact-qq" viewBox="0 0 24 24"><path d="M6 9.748a14.716 14.716 0 0 0 11.995 -.052c.275 -9.236 -11.104 -11.256 -11.995 .052"/><path d="M18 10c.984 2.762 1.949 4.765 2 7.153c.014 .688 -.664 1.346 -1.184 .303c-.346 -.696 -.952 -1.181 -1.816 -1.456"/><path d="M17 16c.031 1.831 .147 3.102 -1 4"/><path d="M8 20c-1.099 -.87 -.914 -2.24 -1 -4"/><path d="M6 10c-.783 2.338 -1.742 4.12 -1.968 6.43c-.217 2.227 .716 1.644 1.16 .917c.296 -.487 .898 -.934 1.808 -1.347"/><path d="M15.898 13l-.476 -2"/><path d="M8 20l-1.5 1c-.5 .5 -.5 1 .5 1h10c1 0 1 -.5 .5 -1l-1.5 -1"/><path d="M12.75 7a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M9.25 7a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></symbol>
+  </svg>
+
   <a class="skip-link" href="#query-form">跳到教室查询</a>
 
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="./" aria-label="RoomGap 首页">
-        <span class="brand-mark" aria-hidden="true"><svg><use href="./icons.svg#door"/></svg></span>
+        <span class="brand-mark" aria-hidden="true"><svg><use href="#ic-door"/></svg></span>
         <span class="brand-word">RoomGap<span class="brand-dot">.</span></span>
         <span class="brand-divider" aria-hidden="true"></span>
         <span class="brand-tagline">空闲教室</span>
       </a>
       <div class="header-actions">
         <div id="theme-switcher" class="theme-switcher" role="radiogroup" aria-label="外观模式">
-          <button type="button" class="theme-option" data-theme="system" role="radio" aria-checked="true" aria-label="跟随系统" title="跟随系统"><svg aria-hidden="true"><use href="./icons.svg#monitor"/></svg></button>
-          <button type="button" class="theme-option" data-theme="light" role="radio" aria-checked="false" aria-label="浅色模式" title="浅色模式"><svg aria-hidden="true"><use href="./icons.svg#sun"/></svg></button>
-          <button type="button" class="theme-option" data-theme="dark" role="radio" aria-checked="false" aria-label="深色模式" title="深色模式"><svg aria-hidden="true"><use href="./icons.svg#moon"/></svg></button>
+          <button type="button" class="theme-option" data-theme="system" role="radio" aria-checked="true" aria-label="跟随系统" title="跟随系统"><svg aria-hidden="true"><use href="#ic-monitor"/></svg></button>
+          <button type="button" class="theme-option" data-theme="light" role="radio" aria-checked="false" aria-label="浅色模式" title="浅色模式"><svg aria-hidden="true"><use href="#ic-sun"/></svg></button>
+          <button type="button" class="theme-option" data-theme="dark" role="radio" aria-checked="false" aria-label="深色模式" title="深色模式"><svg aria-hidden="true"><use href="#ic-moon"/></svg></button>
         </div>
-        <button id="bell-trigger" class="about-link bell-trigger" type="button" aria-haspopup="dialog" aria-label="作息时间"><svg aria-hidden="true"><use href="./icons.svg#clock"/></svg><span>作息时间</span></button>
-        <a id="data-note-link" class="about-link" href="#data-note"><svg aria-hidden="true"><use href="./icons.svg#info"/></svg><span>数据说明</span></a>
+        <button id="bell-trigger" class="about-link bell-trigger" type="button" aria-haspopup="dialog" aria-label="作息时间"><svg aria-hidden="true"><use href="#ic-clock"/></svg><span>作息时间</span></button>
+        <a id="data-note-link" class="about-link" href="#data-note"><svg aria-hidden="true"><use href="#ic-info"/></svg><span>数据说明</span></a>
       </div>
     </div>
   </header>
@@ -82,15 +118,15 @@
             <div class="field date-field">
               <label for="date">日期 <span id="week-label"></span></label>
               <div class="date-control">
-                <button type="button" id="previous-day" class="icon-button" aria-label="前一天"><svg aria-hidden="true"><use href="./icons.svg#chevron-left"/></svg></button>
+                <button type="button" id="previous-day" class="icon-button" aria-label="前一天"><svg aria-hidden="true"><use href="#ic-chevron-left"/></svg></button>
                 <div class="date-picker-shell">
                   <span id="date-picker" class="date-picker-button" aria-hidden="true">
-                    <svg><use href="./icons.svg#calendar"/></svg>
+                    <svg><use href="#ic-calendar"/></svg>
                     <span id="date-display" class="date-display"><span class="date-main">选择日期</span><span class="date-week"></span></span>
                   </span>
                   <input id="date" type="date" required aria-label="查询日期">
                 </div>
-                <button type="button" id="next-day" class="icon-button" aria-label="后一天"><svg aria-hidden="true"><use href="./icons.svg#chevron-right"/></svg></button>
+                <button type="button" id="next-day" class="icon-button" aria-label="后一天"><svg aria-hidden="true"><use href="#ic-chevron-right"/></svg></button>
                 <button type="button" id="today" class="today-button">今天</button>
               </div>
             </div>
@@ -99,7 +135,7 @@
               <label for="campus">校区</label>
               <div class="select-shell">
                 <select id="campus"><option value="">全部校区</option></select>
-                <svg aria-hidden="true"><use href="./icons.svg#chevron-down"/></svg>
+                <svg aria-hidden="true"><use href="#ic-chevron-down"/></svg>
               </div>
             </div>
 
@@ -107,7 +143,7 @@
               <label for="building">教学楼</label>
               <div class="select-shell">
                 <select id="building"><option value="">全部教学楼</option></select>
-                <svg aria-hidden="true"><use href="./icons.svg#chevron-down"/></svg>
+                <svg aria-hidden="true"><use href="#ic-chevron-down"/></svg>
               </div>
             </div>
           </div>
@@ -145,29 +181,29 @@
           <div class="secondary-filters" aria-label="筛选工具">
             <div class="field search-field">
               <label for="search">搜索</label>
-              <div class="search-control"><svg aria-hidden="true"><use href="./icons.svg#search"/></svg><input type="search" id="search" placeholder="房号、楼栋、2楼 或 多媒体" autocomplete="off"></div>
+              <div class="search-control"><svg aria-hidden="true"><use href="#ic-search"/></svg><input type="search" id="search" placeholder="房号、楼栋、2楼 或 多媒体" autocomplete="off"></div>
             </div>
             <div class="field capacity-field">
               <label for="capacity">最低容量</label>
               <div class="select-shell">
                 <select id="capacity"><option value="0">不限容量</option><option value="30">至少 30 人</option><option value="60">至少 60 人</option><option value="90">至少 90 人</option><option value="100">至少 100 人</option><option value="120">至少 120 人</option><option value="150">至少 150 人</option><option value="200">至少 200 人</option></select>
-                <svg aria-hidden="true"><use href="./icons.svg#chevron-down"/></svg>
+                <svg aria-hidden="true"><use href="#ic-chevron-down"/></svg>
               </div>
             </div>
             <div class="field type-field">
               <label for="type">教室类型</label>
               <div class="select-shell">
                 <select id="type"><option value="">全部类型</option></select>
-                <svg aria-hidden="true"><use href="./icons.svg#chevron-down"/></svg>
+                <svg aria-hidden="true"><use href="#ic-chevron-down"/></svg>
               </div>
             </div>
-            <button class="reset-button" id="reset-filters" type="button"><svg aria-hidden="true"><use href="./icons.svg#reset"/></svg><span>重置</span></button>
+            <button class="reset-button" id="reset-filters" type="button"><svg aria-hidden="true"><use href="#ic-reset"/></svg><span>重置</span></button>
           </div>
         </fieldset>
 
         <div class="query-actions">
-          <p id="query-tip" class="query-tip"><svg aria-hidden="true"><use href="./icons.svg#spark"/></svg>不选节次时，先看每栋楼今天有多少空教室。</p>
-          <button class="query-submit" type="submit"><span id="submit-label">查看结果</span><svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></button>
+          <p id="query-tip" class="query-tip"><svg aria-hidden="true"><use href="#ic-spark"/></svg>不选节次时，先看每栋楼今天有多少空教室。</p>
+          <button class="query-submit" type="submit"><span id="submit-label">查看结果</span><svg aria-hidden="true"><use href="#ic-arrow-right"/></svg></button>
         </div>
       </form>
       <p id="range-notice" class="range-notice" hidden></p>
@@ -187,7 +223,7 @@
             <button type="button" data-results-view="matrix" aria-pressed="false">日程表</button>
           </div>
           <span class="period-legend" aria-label="时段条图例"><span><i class="free"></i>空闲</span><span><i class="busy"></i>占用</span><span><i class="unknown"></i>未知</span><span><i class="chosen"></i>所选</span></span>
-          <span id="sort-label" class="sort-label"><svg aria-hidden="true"><use href="./icons.svg#sort"/></svg>按连续空闲排序</span>
+          <span id="sort-label" class="sort-label"><svg aria-hidden="true"><use href="#ic-sort"/></svg>按连续空闲排序</span>
         </div>
       </div>
       <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
@@ -211,28 +247,28 @@
   </main>
 
   <footer class="site-footer">
-    <button id="author-trigger" class="author-trigger" type="button" aria-haspopup="dialog"><span class="footer-brand">RoomGap<span class="brand-dot">.</span></span><span>by Ethan Dong</span><svg aria-hidden="true"><use href="./icons.svg#arrow-up-right"/></svg></button>
+    <button id="author-trigger" class="author-trigger" type="button" aria-haspopup="dialog"><span class="footer-brand">RoomGap<span class="brand-dot">.</span></span><span>by Ethan Dong</span><svg aria-hidden="true"><use href="#ic-arrow-up-right"/></svg></button>
     <span class="footer-disclaimer">非学校官方网站 · 仅供查询参考</span>
-    <button id="footer-top" class="footer-top" type="button"><svg aria-hidden="true"><use href="./icons.svg#chevron-up"/></svg><span>回到顶部</span></button>
+    <button id="footer-top" class="footer-top" type="button"><svg aria-hidden="true"><use href="#ic-chevron-up"/></svg><span>回到顶部</span></button>
   </footer>
 
-  <button id="back-to-top" class="back-to-top" type="button" aria-label="返回顶部" title="返回顶部" aria-hidden="true" tabindex="-1"><svg aria-hidden="true"><use href="./icons.svg#chevron-up"/></svg></button>
+  <button id="back-to-top" class="back-to-top" type="button" aria-label="返回顶部" title="返回顶部" aria-hidden="true" tabindex="-1"><svg aria-hidden="true"><use href="#ic-chevron-up"/></svg></button>
 
   <dialog id="bell-dialog" class="bell-dialog" aria-labelledby="bell-dialog-title">
-    <div class="dialog-head"><div><p class="dialog-eyebrow">学校作息</p><h2 id="bell-dialog-title">上课与课间</h2></div><button id="close-bell-dialog" type="button" class="icon-button" aria-label="关闭作息时间"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
+    <div class="dialog-head"><div><p class="dialog-eyebrow">学校作息</p><h2 id="bell-dialog-title">上课与课间</h2></div><button id="close-bell-dialog" type="button" class="icon-button" aria-label="关闭作息时间"><svg aria-hidden="true"><use href="#ic-close"/></svg></button></div>
     <div class="bell-dialog-body"><div id="bell-schedule-list" class="bell-schedule-list"></div><p id="bell-source" class="bell-source"></p></div>
   </dialog>
   <dialog id="room-dialog" aria-labelledby="dialog-title">
-    <div class="dialog-head"><div><p class="dialog-eyebrow">教室本周安排</p><h2 id="dialog-title"></h2></div><button id="close-dialog" type="button" class="icon-button" aria-label="关闭教室详情"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
+    <div class="dialog-head"><div><p class="dialog-eyebrow">教室本周安排</p><h2 id="dialog-title"></h2></div><button id="close-dialog" type="button" class="icon-button" aria-label="关闭教室详情"><svg aria-hidden="true"><use href="#ic-close"/></svg></button></div>
     <div id="dialog-body"></div>
   </dialog>
   <dialog id="author-dialog" class="author-dialog" aria-labelledby="author-dialog-title">
-    <div class="author-dialog-head"><div><p class="dialog-eyebrow">RoomGap</p><h2 id="author-dialog-title">Ethan Dong</h2></div><button id="close-author-dialog" type="button" class="icon-button" aria-label="关闭作者信息"><svg aria-hidden="true"><use href="./icons.svg#close"/></svg></button></div>
+    <div class="author-dialog-head"><div><p class="dialog-eyebrow">RoomGap</p><h2 id="author-dialog-title">Ethan Dong</h2></div><button id="close-author-dialog" type="button" class="icon-button" aria-label="关闭作者信息"><svg aria-hidden="true"><use href="#ic-close"/></svg></button></div>
     <div class="author-dialog-body"><p class="author-note">一个为同学做的空教室查询工具。发现问题或有建议，欢迎联系。</p><div class="author-links" aria-label="Ethan Dong 的联系方式">
-      <a class="author-link" href="https://github.com/ethandong16" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub"><svg aria-hidden="true"><use href="./icons.svg#contact-github"/></svg></a>
-      <a class="author-link" href="https://x.com/ethandong06" target="_blank" rel="noopener noreferrer" aria-label="X" title="X"><svg aria-hidden="true"><use href="./icons.svg#contact-x"/></svg></a>
-      <a class="author-link" href="mailto:yimingdong16@gmail.com" aria-label="Email" title="Email"><svg aria-hidden="true"><use href="./icons.svg#contact-mail"/></svg></a>
-      <button id="copy-qq" class="author-link author-qq" type="button" aria-label="复制 QQ 号" title="复制 QQ 号"><svg aria-hidden="true"><use href="./icons.svg#contact-qq"/></svg></button>
+      <a class="author-link" href="https://github.com/ethandong16" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub"><svg aria-hidden="true"><use href="#ic-contact-github"/></svg></a>
+      <a class="author-link" href="https://x.com/ethandong06" target="_blank" rel="noopener noreferrer" aria-label="X" title="X"><svg aria-hidden="true"><use href="#ic-contact-x"/></svg></a>
+      <a class="author-link" href="mailto:yimingdong16@gmail.com" aria-label="Email" title="Email"><svg aria-hidden="true"><use href="#ic-contact-mail"/></svg></a>
+      <button id="copy-qq" class="author-link author-qq" type="button" aria-label="复制 QQ 号" title="复制 QQ 号"><svg aria-hidden="true"><use href="#ic-contact-qq"/></svg></button>
     </div><p id="author-copy-status" class="author-copy-status" role="status" aria-live="polite"></p></div>
   </dialog>
   <noscript><p class="noscript">请启用 JavaScript 后查询空闲教室。</p></noscript>
