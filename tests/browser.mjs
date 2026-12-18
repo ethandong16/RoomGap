@@ -212,13 +212,20 @@ try{
    await page.waitForFunction(()=>document.activeElement?.id==='bell-trigger');
    assert.equal(await trigger.evaluate(element=>element===document.activeElement),true);
  });
- await check('bottom helper copy uses consistent typography and spacing',async()=>{
-   const typography=await page.locator('#data-note .data-note-body > p, #author-trigger, .footer-disclaimer').evaluateAll(elements=>elements.map(element=>{
+ await check('bottom helper copy uses consistent typography and footnotes',async()=>{
+   const typography=await page.locator('#data-note .data-note-body p, #author-trigger, .footer-disclaimer').evaluateAll(elements=>elements.map(element=>{
      const style=getComputedStyle(element);return {fontSize:style.fontSize,lineHeight:style.lineHeight};
    }));
    assert.equal(new Set(typography.map(style=>style.fontSize)).size,1);
    assert.equal(new Set(typography.map(style=>style.lineHeight)).size,1);
-   assert.deepEqual(await page.locator('#data-note .data-note-body > p + p').evaluateAll(elements=>elements.map(element=>getComputedStyle(element).marginTop)),['4px','4px','4px']);
+   assert.deepEqual(await page.locator('#data-note .footnote').evaluateAll(items=>items.map(item=>item.id)),['fn-1','fn-2']);
+   assert.equal(await page.locator('#fnref-1').getAttribute('href'),'#fn-1');
+   assert.equal(await page.locator('#fnref-2').getAttribute('href'),'#fn-2');
+   assert.equal(await page.locator('#fn-1 .fn-back').getAttribute('href'),'#fnref-1');
+   assert.equal(await page.locator('#fn-2 .fn-back').getAttribute('href'),'#fnref-2');
+   assert.match(await page.locator('#fn-1').innerText(),/第9节不是教学课程/);
+   assert.match(await page.locator('#fn-2').innerText(),/候选教室/);
+   assert.match(await page.locator('#data-note .analytics-note').innerText(),/可能收集用户操作数据/);
  });
  await check('known 10-room query and combined filters',async()=>{
    await setPeriods(page,[1,2,3,4]);await ready(page);await date(page,'2026-09-08');await page.locator('#campus').selectOption('04');await count(page,10);

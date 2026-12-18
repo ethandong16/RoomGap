@@ -339,9 +339,24 @@ html.is-scrolled .site-header { border-color: var(--line); box-shadow: 0 8px 24p
 .data-note p, .author-trigger, .footer-disclaimer { font-size: 13px; line-height: 1.7; }
 .data-note p { color: var(--ink-soft); }
 #data-note p + p { margin-top: 4px; }
-.data-note .data-meta { color: var(--pine); font-variant-numeric: tabular-nums; }
+.data-note .footnotes { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; counter-reset: footnote; }
+.data-note .footnote { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px; margin-inline: -6px; padding: 3px 6px; border-radius: 10px; scroll-margin-top: 96px; transition: background-color .25s ease; }
+.data-note .footnote::before { counter-increment: footnote; content: counter(footnote); padding-top: 5px; color: var(--brass-text); font-family: var(--font-mono); font-size: 9px; line-height: 1.4; }
+.data-note .footnote:target { background: var(--brass-soft); }
+.data-note .data-meta { margin-top: 10px; color: var(--pine); font-variant-numeric: tabular-nums; }
 .data-note .data-scope, .data-note .analytics-note { color: var(--muted); }
 .data-note .data-scope strong { color: var(--ink-soft); font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.fn-ref { margin-left: 1px; font-family: var(--font-ui); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: 0; vertical-align: super; }
+.results-header h2 .fn-ref { margin-left: .08em; font-size: .3em; }
+.fn-ref a, .fn-back { position: relative; display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; border-radius: 999px; color: var(--pine); font: inherit; font-variant-numeric: tabular-nums; line-height: 1; text-decoration: none; transition: color .18s ease, background-color .18s ease, transform .14s var(--ease-out); }
+.fn-ref a::after, .fn-back::after { position: absolute; inset: -9px; content: ""; }
+@media (hover: hover) and (pointer: fine) {
+  .fn-ref a:hover, .fn-back:hover { color: var(--pine-deep); background: var(--pine-soft); }
+}
+.fn-ref a:active, .fn-back:active { transform: scale(.94); }
+.fn-back { margin-left: 4px; font-size: 11px; vertical-align: -3px; }
+#fnref-1, #fnref-2 { scroll-margin-top: 96px; }
 
 .site-footer { display: flex; width: min(1180px, calc(100% - 32px)); margin-inline: auto; flex-direction: column; align-items: flex-start; gap: 6px; padding: 19px 0 calc(22px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .author-trigger { display: inline-flex; min-height: 38px; align-items: center; gap: 7px; padding: 0; border: 0; color: var(--muted); background: transparent; transition: color .18s ease, transform .2s var(--ease-spring); touch-action: manipulation; }

@@ -213,7 +213,7 @@
       <div class="results-header">
         <div class="results-title-group">
           <p class="section-label"><span class="section-index">02</span><span id="results-kicker">查询结果</span></p>
-          <h2 id="results-title"><span class="title-lead">正在寻找空闲教室</span><span id="result-count"></span><span class="title-tail" hidden>空教室</span></h2>
+          <h2 id="results-title"><span class="title-lead">正在寻找空闲教室</span><span id="result-count"></span><span class="title-tail" hidden>空教室</span><sup class="fn-ref"><a id="fnref-2" href="#fn-2" role="doc-noteref" aria-label="查看脚注 2：候选教室与统计口径">2</a></sup></h2>
           <p id="selection-summary">读取已采集的教室安排…</p>
         </div>
         <div class="results-tools">
@@ -222,7 +222,7 @@
             <button type="button" data-results-view="floors" aria-pressed="false">楼层</button>
             <button type="button" data-results-view="matrix" aria-pressed="false">日程表</button>
           </div>
-          <span class="period-legend" aria-label="时段条图例"><span><i class="free"></i>空闲</span><span><i class="busy"></i>占用</span><span><i class="unknown"></i>未知</span><span><i class="chosen"></i>所选</span></span>
+          <span class="period-legend" aria-label="时段条图例"><span><i class="free"></i>空闲<sup class="fn-ref"><a id="fnref-1" href="#fn-1" role="doc-noteref" aria-label="查看脚注 1：排课空闲不代表实际开放">1</a></sup></span><span><i class="busy"></i>占用</span><span><i class="unknown"></i>未知</span><span><i class="chosen"></i>所选</span></span>
           <span id="sort-label" class="sort-label"><svg aria-hidden="true"><use href="#ic-sort"/></svg>按连续空闲排序</span>
         </div>
       </div>
@@ -238,9 +238,15 @@
     <aside id="data-note" class="data-note">
       <p class="section-label"><span class="section-index">03</span>数据说明</p>
       <div class="data-note-body">
-        <p>排课空闲不保证实际开放，临时调整以学校安排为准；第9节不是教学课程，作为空档可查询，有记录占用时仍按占用显示。</p>
+        <ol class="footnotes" aria-label="脚注" role="list">
+          <li id="fn-1" class="footnote" role="doc-footnote">
+            <p>排课空闲不保证实际开放，临时调整以学校安排为准；第9节不是教学课程，作为空档可查询，有记录占用时仍按占用显示。<a class="fn-back" href="#fnref-1" aria-label="返回脚注 1 引用处">↩</a></p>
+          </li>
+          <li id="fn-2" class="footnote" role="doc-footnote">
+            <p class="data-scope">共 <strong id="candidate-count">—</strong> 间候选教室，覆盖 <strong id="campus-count">—</strong> 个校区、20 个教学周。收录普通教室及类型未明教室；已排除虚拟、体育及专用资源，容量为座位总数，不代表剩余座位。楼层由房号前缀推断，无法确认的归入“未标注”。<a class="fn-back" href="#fnref-2" aria-label="返回脚注 2 引用处">↩</a></p>
+          </li>
+        </ol>
         <p class="data-meta" id="data-meta">正在读取数据更新时间</p>
-        <p class="data-scope">共 <strong id="candidate-count">—</strong> 间候选教室，覆盖 <strong id="campus-count">—</strong> 个校区、20 个教学周。收录普通教室及类型未明教室；已排除虚拟、体育及专用资源，容量为座位总数，不代表剩余座位。楼层由房号前缀推断，无法确认的归入“未标注”。</p>
         <p class="analytics-note">可能收集用户操作数据。</p>
       </div>
     </aside>
