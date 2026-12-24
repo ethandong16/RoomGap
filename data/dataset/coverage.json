@@ -1,10 +1,10 @@
 {
   "complete": true,
-  "roomCount": 762,
+  "roomCount": 764,
   "expectedBuildingDays": 10780,
   "verifiedBuildingDays": 10780,
-  "roomDays": 106680,
-  "periodStates": 1386840,
+  "roomDays": 106960,
+  "periodStates": 1390480,
   "unknownRoomDays": 0,
   "orphanRoomIds": [],
   "missing": [],
@@ -713,21 +713,21 @@
   ],
   "weekdayMismatches": 0,
   "weekMaskMismatches": 0,
-  "generatedAt": "2026-12-23T04:48:27.959Z",
+  "generatedAt": "2026-12-24T04:48:29.682Z",
   "weekBundles": 20,
-  "occupiedRoomDays": 24749,
+  "occupiedRoomDays": 24766,
   "firstCapture": "2026-11-05T04:30:24.157Z",
-  "lastCapture": "2026-12-23T04:46:19.230Z",
+  "lastCapture": "2026-12-24T04:46:18.264Z",
   "resourceKinds": {
     "virtual": 172,
     "special-purpose": 162,
     "classroom": 337,
-    "sports": 5,
+    "sports": 7,
     "unspecified": 86
   },
   "accessPolicy": {
     "version": 2,
-    "eligibleRooms": 666,
+    "eligibleRooms": 668,
     "excludedRooms": 96,
     "unmatchedBuildings": []
   }
