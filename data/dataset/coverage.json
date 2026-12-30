@@ -713,17 +713,17 @@
   ],
   "weekdayMismatches": 0,
   "weekMaskMismatches": 0,
-  "generatedAt": "2026-12-29T04:48:26.960Z",
+  "generatedAt": "2026-12-30T04:48:33.746Z",
   "weekBundles": 20,
-  "occupiedRoomDays": 24844,
+  "occupiedRoomDays": 24849,
   "firstCapture": "2026-11-05T04:30:24.157Z",
-  "lastCapture": "2026-12-29T04:45:07.459Z",
+  "lastCapture": "2026-12-30T04:44:47.081Z",
   "resourceKinds": {
     "virtual": 172,
-    "special-purpose": 162,
+    "special-purpose": 163,
     "classroom": 337,
     "sports": 7,
-    "unspecified": 86
+    "unspecified": 85
   },
   "accessPolicy": {
     "version": 2,
