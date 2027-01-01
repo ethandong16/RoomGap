@@ -713,11 +713,11 @@
   ],
   "weekdayMismatches": 0,
   "weekMaskMismatches": 0,
-  "generatedAt": "2026-12-31T04:48:29.421Z",
+  "generatedAt": "2027-01-01T04:48:40.544Z",
   "weekBundles": 20,
   "occupiedRoomDays": 24851,
   "firstCapture": "2026-11-05T04:30:24.157Z",
-  "lastCapture": "2026-12-31T04:42:50.059Z",
+  "lastCapture": "2027-01-01T04:43:01.713Z",
   "resourceKinds": {
     "virtual": 172,
     "special-purpose": 163,
